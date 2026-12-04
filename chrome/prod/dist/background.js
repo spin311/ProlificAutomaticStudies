@@ -60,14 +60,65 @@ chrome.notifications.onButtonClicked.addListener(function (notificationId, butto
     }
     chrome.notifications.clear(notificationId);
 });
+const WELCOME_URL = "https://svitspindler.com/prolific-studies-notifier?welcome=1";
+const UNINSTALL_BASE_URL = "https://svitspindler.com/uninstall";
+const EXTENSION_NAME = "Prolific Studies Notifier";
+const INSTALLED_ON_KEY = "installedOn";
+function detectBrowser(userAgent, isFirefoxBuild) {
+    if (isFirefoxBuild)
+        return "firefox";
+    return userAgent.includes("Edg/") ? "edge" : "chrome";
+}
+// Query order is fixed; `installed` is left out when unknown (updates from before it was saved).
+function buildUninstallUrl(p) {
+    const params = new URLSearchParams({ extension: p.extension, v: p.version, browser: p.browser, lang: p.lang });
+    if (p.installed)
+        params.set("installed", p.installed);
+    return `${UNINSTALL_BASE_URL}?${params.toString()}`;
+}
+function todayUtc(now) {
+    return now.toISOString().slice(0, 10);
+}
+// Never throws: a browser that refuses the address must not stop the other install steps.
+function setUninstallPage() {
+    return __awaiter(this, void 0, void 0, function* () {
+        try {
+            const stored = yield chrome.storage.local.get([INSTALLED_ON_KEY]);
+            const installed = typeof stored[INSTALLED_ON_KEY] === "string" ? stored[INSTALLED_ON_KEY] : undefined;
+            const url = buildUninstallUrl({
+                extension: EXTENSION_NAME,
+                version: chrome.runtime.getManifest().version,
+                browser: detectBrowser(navigator.userAgent, false),
+                lang: chrome.i18n.getUILanguage(),
+                installed,
+            });
+            yield chrome.runtime.setUninstallURL(url);
+        }
+        catch (error) {
+            console.error("Could not set the uninstall page", error);
+        }
+    });
+}
+function openWelcomeTab() {
+    return __awaiter(this, void 0, void 0, function* () {
+        try {
+            yield chrome.tabs.create({ url: WELCOME_URL, active: true });
+        }
+        catch (error) {
+            console.error("Could not open the welcome page", error);
+        }
+    });
+}
 chrome.runtime.onInstalled.addListener((details) => __awaiter(void 0, void 0, void 0, function* () {
     if (details.reason === "install") {
         yield setInitialValues();
+        yield chrome.storage.local.set({ [INSTALLED_ON_KEY]: todayUtc(new Date()) });
+        yield setUninstallPage();
         yield new Promise(resolve => setTimeout(resolve, 1000));
-        yield chrome.tabs.create({ url: "https://svitspindler.com/prolific-studies-notifier", active: true });
-        chrome.runtime.setUninstallURL(`https://svitspindler.com/uninstall?extension=${encodeURI("Prolific Studies Notifier")}`);
+        yield openWelcomeTab();
     }
     else if (details.reason === "update") {
+        yield setUninstallPage();
         const result = yield chrome.storage.sync.get([CURRENT_STUDIES]);
         const prevStudies = result[CURRENT_STUDIES];
         yield chrome.storage.local.set({ [CURRENT_STUDIES]: (prevStudies !== null && prevStudies !== void 0 ? prevStudies : []) });
