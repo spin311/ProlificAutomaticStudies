@@ -254,9 +254,9 @@ for (const build of Object.keys(BUILDS)) {
 
         test("the support buttons say Donate, not Sponsor", () => {
             const html = read("prod", "popup", "popup.html");
-            assert.match(html, /id="sponsorButton"[^>]*title="Donate once or monthly\. From \$5 a month, your name goes in the README\.">\s*<span class="sponsor-heart" aria-hidden="true">&hearts;<\/span> Donate\s*<\/a>/);
+            assert.match(html, /id="sponsorButton"[^>]*title="Donate once or monthly\. From \$5 a month, your name goes in the README\.">\s*<span class="icon icon-heart sponsor-heart" aria-hidden="true"><\/span> Donate\s*<\/a>/);
             assert.match(html, /<p>Free and built in my spare time\. Donations keep it working when Prolific changes\.<\/p>/);
-            assert.match(html, /id="sponsorStart"[^>]*><span aria-hidden="true">&hearts;<\/span> Donate from \$2<\/button>/);
+            assert.match(html, /id="sponsorStart"[^>]*><span class="icon icon-heart" aria-hidden="true"><\/span> Donate from \$2<\/button>/);
             assert.doesNotMatch(html, /Sponsor/);
         });
 

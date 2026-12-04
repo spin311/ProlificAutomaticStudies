@@ -529,7 +529,7 @@ async function populateStudies(search: string = '', sort: string = "") {
 
     if (currentStudies.length === 0) {
         const message = view === "saved"
-            ? "No saved studies yet. Click ☆ on a study to keep it here."
+            ? "No saved studies yet. Click the star on a study to keep it here."
             : "No studies available.";
         replaceKeepingScroll(studiesContainer, [createTextElement("p", "text-center", message)]);
         return;
@@ -829,6 +829,16 @@ async function renderPopup() {
     }
 }
 
+// One line icon set in svgs/, drawn by popup.css as a mask in the text colour.
+type IconName = "external" | "star" | "star-filled" | "trash" | "close";
+
+function createIcon(name: IconName): HTMLElement {
+    const icon = document.createElement("span");
+    icon.className = `icon icon-${name}`;
+    icon.setAttribute("aria-hidden", "true");
+    return icon;
+}
+
 // Study text comes from Prolific's page (researchers write it) and blacklist words
 // from the user, so both are only ever inserted as text, never parsed as HTML.
 function createTextElement(tagName: string, className: string, text: string): HTMLElement {
@@ -877,12 +887,12 @@ type StudyCardOptions = {
 // Cards spell out what the buttons do; list rows only have room for icons.
 function createSaveButton(study: Study, options: StudyCardOptions, isLabelled: boolean): HTMLButtonElement {
     const name = study.title || "study";
-    const star = options.isSaved ? "★" : "☆";
     const button = document.createElement("button");
     button.className = isLabelled ? "btn text-btn save-btn" : "icon-btn save-btn";
     // The word stays "Save": aria-pressed carries the state, and voice control
     // matches the visible word against the aria-label.
-    button.textContent = isLabelled ? `${star} Save` : star;
+    button.append(createIcon(options.isSaved ? "star-filled" : "star"));
+    if (isLabelled) button.append("Save");
     button.title = options.isSaved ? "Remove from saved" : "Save for later";
     button.setAttribute("aria-pressed", String(options.isSaved));
     button.setAttribute("aria-label", `Save ${name}`);
@@ -895,10 +905,7 @@ function createDeleteButton(study: Study, onDelete: () => void, isLabelled: bool
     button.className = isLabelled ? "btn text-btn delete-btn" : "icon-btn delete-btn";
     button.title = "Delete";
     button.setAttribute("aria-label", `Delete ${study.title || "study"}`);
-    const trashIcon = document.createElement("img");
-    trashIcon.src = "/svgs/trash.svg";
-    trashIcon.alt = "";
-    button.append(trashIcon);
+    button.append(createIcon("trash"));
     if (isLabelled) button.append("Delete");
     button.addEventListener("click", onDelete);
     return button;
@@ -919,9 +926,12 @@ function createTitleLink(study: Study, item: HTMLElement): HTMLAnchorElement {
 }
 
 function createOpenLink(study: Study, item: HTMLElement, isLabelled: boolean): HTMLAnchorElement {
-    const openLink = createStudyLink(study, "btn open-btn normal-link", isLabelled ? "Open ↗" : "↗");
+    const className = isLabelled ? "btn open-btn normal-link" : "icon-btn open-btn normal-link";
+    const openLink = createStudyLink(study, className, "");
+    openLink.append(createIcon("external"));
+    if (isLabelled) openLink.append("Open");
     openLink.title = "Open in a new tab";
-    // The title link opens the same page, so a row's small arrow is left out of the
+    // The title link opens the same page, so a row's small icon is left out of the
     // Tab order. A card's labelled Open button is a visible control and keeps its stop.
     if (!isLabelled) openLink.tabIndex = -1;
     openLink.setAttribute("aria-label", `Open ${study.title || "study"} in a new tab`);
@@ -987,7 +997,7 @@ function createBlacklistChip(item: string, onRemove: () => void): HTMLElement {
     chip.className = "blacklist-card";
     const removeButton = document.createElement("button");
     removeButton.className = "remove-btn";
-    removeButton.textContent = "×";
+    removeButton.append(createIcon("close"));
     removeButton.setAttribute("aria-label", `Remove ${item}`);
     removeButton.addEventListener("click", onRemove);
     chip.append(createTextElement("span", "", item), removeButton);

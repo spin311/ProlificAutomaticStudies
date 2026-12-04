@@ -60,6 +60,79 @@ select {
     outline-offset: 2px;
 }
 
+/* ---------- Icons ---------- */
+
+/* One line icon set (svgs/: 16 px grid, 1.5 px stroke), drawn as a mask so each icon
+   takes the text colour of what holds it. A mask also clips the element's own ::after,
+   so an icon on an element with a CSS tooltip goes in a span inside it. */
+.icon {
+    display: inline-block;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    background-color: currentColor;
+}
+
+.icon-cards {
+    -webkit-mask: url("../svgs/cards.svg") center / contain no-repeat;
+    mask: url("../svgs/cards.svg") center / contain no-repeat;
+}
+
+.icon-close {
+    -webkit-mask: url("../svgs/close.svg") center / contain no-repeat;
+    mask: url("../svgs/close.svg") center / contain no-repeat;
+}
+
+.icon-external {
+    -webkit-mask: url("../svgs/external.svg") center / contain no-repeat;
+    mask: url("../svgs/external.svg") center / contain no-repeat;
+}
+
+.icon-heart {
+    -webkit-mask: url("../svgs/heart.svg") center / contain no-repeat;
+    mask: url("../svgs/heart.svg") center / contain no-repeat;
+}
+
+.icon-info {
+    -webkit-mask: url("../svgs/info.svg") center / contain no-repeat;
+    mask: url("../svgs/info.svg") center / contain no-repeat;
+}
+
+.icon-list {
+    -webkit-mask: url("../svgs/list.svg") center / contain no-repeat;
+    mask: url("../svgs/list.svg") center / contain no-repeat;
+}
+
+.icon-reset {
+    -webkit-mask: url("../svgs/reset.svg") center / contain no-repeat;
+    mask: url("../svgs/reset.svg") center / contain no-repeat;
+}
+
+.icon-search {
+    -webkit-mask: url("../svgs/search.svg") center / contain no-repeat;
+    mask: url("../svgs/search.svg") center / contain no-repeat;
+}
+
+.icon-star {
+    -webkit-mask: url("../svgs/star.svg") center / contain no-repeat;
+    mask: url("../svgs/star.svg") center / contain no-repeat;
+}
+
+.icon-star-filled {
+    -webkit-mask: url("../svgs/star-filled.svg") center / contain no-repeat;
+    mask: url("../svgs/star-filled.svg") center / contain no-repeat;
+}
+
+.icon-trash {
+    -webkit-mask: url("../svgs/trash.svg") center / contain no-repeat;
+    mask: url("../svgs/trash.svg") center / contain no-repeat;
+}
+
+.icon-warning {
+    -webkit-mask: url("../svgs/warning.svg") center / contain no-repeat;
+    mask: url("../svgs/warning.svg") center / contain no-repeat;
+}
+
 /* ---------- Header ---------- */
 
 .app-header {
@@ -120,8 +193,6 @@ select {
 
 .sponsor-heart {
     color: var(--sponsor);
-    font-size: 14px;
-    line-height: 1;
 }
 
 /* ---------- Tabs ---------- */
@@ -382,13 +453,15 @@ input[type="range"] {
     padding: 0 8px;
     background: var(--surface);
     border: 1px solid var(--line);
+    color: var(--muted);
 }
 
 .reset-btn:hover {
-    background: #fdf1f0;
+    background: var(--hover);
+    color: var(--danger);
 }
 
-.reset-btn img {
+.reset-btn .icon {
     width: 16px;
     height: 16px;
 }
@@ -443,19 +516,27 @@ input[type="range"] {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 15px;
-    height: 15px;
-    border-radius: 50%;
-    background: var(--brand);
-    color: #fff;
-    font-size: 10px;
-    font-weight: 700;
-    font-style: normal;
+    width: 16px;
+    height: 16px;
+    border-radius: var(--radius-sm);
+    color: var(--muted);
     cursor: help;
 }
 
-.tooltip-warning {
-    background: var(--warning);
+.tooltip-icon:hover,
+.tooltip-icon:focus-visible {
+    color: var(--brand);
+}
+
+.tooltip-icon .icon {
+    width: 15px;
+    height: 15px;
+}
+
+.tooltip-warning,
+.tooltip-warning:hover,
+.tooltip-warning:focus-visible {
+    color: var(--warning);
 }
 
 .tooltip-icon::after {
@@ -505,7 +586,7 @@ input[type="range"] {
     padding: 0 6px;
 }
 
-.layout-btn svg {
+.layout-btn .icon {
     width: 16px;
     height: 16px;
 }
@@ -672,13 +753,10 @@ input[type="range"] {
 }
 
 .open-btn {
-    width: 26px;
-    height: 26px;
-    padding: 0;
-    font-size: 15px;
     text-decoration: none;
 }
 
+/* A row's quiet actions: Open, Save (filled in the brand colour once saved), Delete. */
 .icon-btn {
     display: inline-flex;
     align-items: center;
@@ -689,31 +767,26 @@ input[type="range"] {
     border: none;
     border-radius: var(--radius-sm);
     background: transparent;
+    color: var(--muted);
     cursor: pointer;
 }
 
 .icon-btn:hover {
     background: var(--mint);
+    color: var(--brand-dark);
 }
 
-.icon-btn img {
+.icon-btn .icon {
     width: 15px;
     height: 15px;
-    opacity: 0.7;
 }
 
-.save-btn {
-    color: var(--muted);
-    font-size: 16px;
-    line-height: 1;
+.icon-btn.save-btn[aria-pressed="true"] {
+    color: var(--brand);
 }
 
-.save-btn[aria-pressed="true"] {
-    color: #d4a017;
-}
-
-.delete-btn:hover img {
-    opacity: 1;
+.icon-btn.delete-btn:hover {
+    color: var(--danger);
 }
 
 /* Cards: the full title, then one labelled detail per cell, then labelled buttons. */
@@ -764,13 +837,6 @@ input[type="range"] {
     margin-top: 4px;
 }
 
-.is-detailed .open-btn {
-    width: auto;
-    height: 28px;
-    padding: 0 12px;
-    font-size: inherit;
-}
-
 .text-btn {
     padding: 0 10px;
     background: var(--surface);
@@ -782,17 +848,8 @@ input[type="range"] {
     background: var(--mint);
 }
 
-.text-btn img {
-    width: 14px;
-    height: 14px;
-}
-
-.text-btn.save-btn {
-    font-size: inherit;
-}
-
-.text-btn.save-btn[aria-pressed="true"] {
-    color: #a07a0c;
+.text-btn.save-btn[aria-pressed="true"] .icon {
+    color: var(--brand);
 }
 
 .text-btn.delete-btn {
@@ -838,13 +895,22 @@ body.is-tab #studies-container {
 }
 
 .remove-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
     border: none;
-    background: none;
-    line-height: 1.2;
-    padding: 0 5px;
     border-radius: var(--radius-sm);
+    background: none;
     color: var(--muted);
     cursor: pointer;
+}
+
+.remove-btn .icon {
+    width: 12px;
+    height: 12px;
 }
 
 .remove-btn:hover {

@@ -73,6 +73,11 @@ const findAll = (node, className) => [
     ...(node.className?.split(" ").includes(className) ? [node] : []),
     ...(node.children ?? []).flatMap((child) => findAll(child, className)),
 ];
+// The icon names a node shows (masked spans, class "icon icon-<name>"), all hidden from screen readers.
+const iconsOf = (node) => findAll(node, "icon").map((icon) => {
+    assert.equal(icon["aria-hidden"], "true", `${icon.className} is not aria-hidden`);
+    return icon.className.replace(/^icon icon-/, "");
+});
 
 const HOSTILE_TITLE = '<img src=x onerror="alert(1)">Free money';
 const HOSTILE_RESEARCHER = "<b>Lab</b>";
@@ -257,8 +262,29 @@ for (const build of BUILDS) {
 
                 // Assert
                 const [openLink] = findAll(elements["studies-container"], "open-btn");
-                assert.equal(openLink.textContent, "↗");
+                assert.equal(textOf(openLink), "");
+                assert.deepEqual(iconsOf(openLink), ["external"]);
+                assert.ok(openLink.classList.contains("icon-btn"), "a quiet icon button, not a filled one");
                 assert.equal(openLink["aria-label"], "Open A study in a new tab");
+            });
+
+            test("shows Save and Delete as icons only, the star filled once saved", async () => {
+                // Arrange
+                const one = study("a1", "One");
+                const { popup, elements } = openPopup({ local: { currentStudies: [one, study("b2", "Two")], bookmarkedStudies: [one] } });
+
+                // Act
+                await popup.populateStudies("", "created+");
+
+                // Assert
+                const saveButtons = findAll(elements["studies-container"], "save-btn");
+                assert.deepEqual(saveButtons.map(iconsOf), [["star-filled"], ["star"]]);
+                assert.deepEqual(saveButtons.map(textOf), ["", ""]);
+                assert.deepEqual(saveButtons.map((button) => button["aria-label"]), ["Save One", "Save Two"]);
+                const [deleteButton] = findAll(elements["studies-container"], "delete-btn");
+                assert.deepEqual(iconsOf(deleteButton), ["trash"]);
+                assert.equal(textOf(deleteButton), "");
+                assert.equal(deleteButton["aria-label"], "Delete One");
             });
 
             test("greys out studies that were opened before", async () => {
@@ -644,7 +670,7 @@ for (const build of BUILDS) {
                 await popup.populateStudies("", "created+");
 
                 // Assert
-                assert.equal(textOf(elements["studies-container"]), "No saved studies yet. Click ☆ on a study to keep it here.");
+                assert.equal(textOf(elements["studies-container"]), "No saved studies yet. Click the star on a study to keep it here.");
             });
 
             test("deleting a saved study from All keeps it in Saved", async () => {
@@ -807,9 +833,13 @@ for (const build of BUILDS) {
                 const [title] = findAll(container(elements), "study-title");
                 assert.equal(title.tagName, "A");
                 assert.equal(title.href, "https://app.prolific.com/studies/a1");
-                assert.equal(textOfClass(elements, "open-btn"), "Open ↗");
-                assert.equal(textOfClass(elements, "save-btn"), "☆ Save");
-                assert.equal(textOfClass(elements, "delete-btn"), "Delete");
+                const button = (className) => findAll(container(elements), className)[0];
+                assert.equal(textOf(button("open-btn")), "Open");
+                assert.deepEqual(iconsOf(button("open-btn")), ["external"]);
+                assert.equal(textOf(button("save-btn")), "Save");
+                assert.deepEqual(iconsOf(button("save-btn")), ["star"]);
+                assert.equal(textOf(button("delete-btn")), "Delete");
+                assert.deepEqual(iconsOf(button("delete-btn")), ["trash"]);
             });
 
             test("cards keep the labelled Open button in the Tab order", async () => {
@@ -840,7 +870,8 @@ for (const build of BUILDS) {
                 assert.deepEqual(ids(storage.local.data.bookmarkedStudies), ["b2"]);
                 assert.deepEqual(ids(storage.local.data.currentStudies), ["b2"]);
                 const [saveButton] = findAll(container(elements), "save-btn");
-                assert.equal(textOf(saveButton), "★ Save");
+                assert.equal(textOf(saveButton), "Save");
+                assert.deepEqual(iconsOf(saveButton), ["star-filled"]);
                 assert.equal(saveButton["aria-pressed"], "true");
             });
 
@@ -904,6 +935,20 @@ for (const build of BUILDS) {
 
             // Assert
             assert.deepEqual(storage.sync.data.nameBlacklist, ["video"]);
+        });
+
+        test("shows a close icon on a blacklist word's remove button, named for screen readers", async () => {
+            // Arrange
+            const { popup, elements } = openPopup({ sync: { nameBlacklist: ["survey"] } });
+
+            // Act
+            await popup.populateBlacklist("name-list", "nameBlacklist");
+
+            // Assert
+            const [removeButton] = findAll(elements["name-list"], "remove-btn");
+            assert.equal(textOf(removeButton), "");
+            assert.deepEqual(iconsOf(removeButton), ["close"]);
+            assert.equal(removeButton["aria-label"], "Remove survey");
         });
 
         const visibleSections = (elements) =>
@@ -1367,7 +1412,7 @@ for (const build of BUILDS) {
                 assert.match(card, /It has alerted you to <strong id="sponsorPromptCount" class="prompt-count">0<\/strong> studies<\/h2>/);
                 assert.match(card, /Free and built in my spare time\. Donations keep it working when Prolific changes\./);
                 assert.doesNotMatch(card, /prompt-badge/);
-                assert.match(card, /id="sponsorStart" type="button" class="btn btn-sponsor"><span aria-hidden="true">&hearts;<\/span> Donate from \$2<\/button>/);
+                assert.match(card, /id="sponsorStart" type="button" class="btn btn-sponsor"><span class="icon icon-heart" aria-hidden="true"><\/span> Donate from \$2<\/button>/);
             });
         });
     });
