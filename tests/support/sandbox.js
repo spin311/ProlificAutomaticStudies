@@ -76,7 +76,7 @@ function matchesPattern(pattern, url) {
 }
 
 function createChrome({ storage = createStorage(), tabs = [] } = {}) {
-    const calls = { messages: [], notifications: [], tabUpdates: [], reloads: [], createdTabs: [], errors: [] };
+    const calls = { messages: [], notifications: [], tabUpdates: [], reloads: [], createdTabs: [], errors: [], uninstallUrls: [] };
     const chrome = {
         storage,
         runtime: {
@@ -90,8 +90,11 @@ function createChrome({ storage = createStorage(), tabs = [] } = {}) {
             },
             getURL: (file) => `chrome-extension://test-extension/${file}`,
             getContexts: async () => [],
-            setUninstallURL: () => {},
+            setUninstallURL: async (url) => {
+                calls.uninstallUrls.push(url);
+            },
         },
+        i18n: { getUILanguage: () => "en-US" },
         offscreen: {
             Reason: { AUDIO_PLAYBACK: "AUDIO_PLAYBACK" },
             createDocument: async () => {},
@@ -191,8 +194,10 @@ function loadScripts(sources, { chrome, globals = {}, consoleOverride } = {}) {
         chrome,
         browser: chrome,
         console: consoleOverride ?? console,
+        navigator: { userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0.0.0 Safari/537.36" },
         Date,
         URL,
+        URLSearchParams,
         setTimeout: (...args) => setTimeout(...args),
         clearTimeout: (...args) => clearTimeout(...args),
         setInterval: (...args) => setInterval(...args),
