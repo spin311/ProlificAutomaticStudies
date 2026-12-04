@@ -210,7 +210,7 @@ select {
 .tabs li {
     flex: 1;
     margin-bottom: -1px;
-    padding: 9px 0 6px;
+    padding: 8px 0 5px;
     border-bottom: 2px solid transparent;
     color: var(--muted);
     font-weight: 500;
