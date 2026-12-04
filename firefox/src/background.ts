@@ -111,7 +111,11 @@ async function openWelcomeTab(): Promise<void> {
 browser.runtime.onInstalled.addListener(async ({ reason }) => {
     if (reason === "install") {
         await setInitialValues();
-        await browser.storage.local.set({ [INSTALLED_ON_KEY]: todayUtc(new Date()) });
+        try {
+            await browser.storage.local.set({[INSTALLED_ON_KEY]: todayUtc(new Date())});
+        } catch (error) {
+            console.error("Could not save the install date", error);
+        }
         await setUninstallPage();
         await new Promise(resolve => setTimeout(resolve, 1000));
         await openWelcomeTab();

@@ -112,7 +112,12 @@ function openWelcomeTab() {
 chrome.runtime.onInstalled.addListener((details) => __awaiter(void 0, void 0, void 0, function* () {
     if (details.reason === "install") {
         yield setInitialValues();
-        yield chrome.storage.local.set({ [INSTALLED_ON_KEY]: todayUtc(new Date()) });
+        try {
+            yield chrome.storage.local.set({ [INSTALLED_ON_KEY]: todayUtc(new Date()) });
+        }
+        catch (error) {
+            console.error("Could not save the install date", error);
+        }
         yield setUninstallPage();
         yield new Promise(resolve => setTimeout(resolve, 1000));
         yield openWelcomeTab();

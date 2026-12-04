@@ -124,7 +124,11 @@ async function openWelcomeTab(): Promise<void> {
 chrome.runtime.onInstalled.addListener(async (details: { reason: string; }): Promise<void> => {
     if(details.reason === "install"){
         await setInitialValues();
-        await chrome.storage.local.set({[INSTALLED_ON_KEY]: todayUtc(new Date())});
+        try {
+            await chrome.storage.local.set({[INSTALLED_ON_KEY]: todayUtc(new Date())});
+        } catch (error) {
+            console.error("Could not save the install date", error);
+        }
         await setUninstallPage();
         await new Promise(resolve => setTimeout(resolve, 1000));
         await openWelcomeTab();

@@ -106,7 +106,12 @@ browser.runtime.onInstalled.addListener((_a) => __awaiter(void 0, [_a], void 0, 
     var _b;
     if (reason === "install") {
         yield setInitialValues();
-        yield browser.storage.local.set({ [INSTALLED_ON_KEY]: todayUtc(new Date()) });
+        try {
+            yield browser.storage.local.set({ [INSTALLED_ON_KEY]: todayUtc(new Date()) });
+        }
+        catch (error) {
+            console.error("Could not save the install date", error);
+        }
         yield setUninstallPage();
         yield new Promise(resolve => setTimeout(resolve, 1000));
         yield openWelcomeTab();

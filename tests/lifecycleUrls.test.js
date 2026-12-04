@@ -146,6 +146,23 @@ for (const [build, extensionName] of Object.entries(BUILDS)) {
             assert.ok(env.calls.errors.length > 0);
         });
 
+        test("a failing install-date write still sets the address without installed and opens the welcome tab", async (t) => {
+            startClock(t);
+            const env = load();
+            const setLocal = env.storage.local.set;
+            env.storage.local.set = async (items) => {
+                if ("installedOn" in items) throw new Error("storage full");
+                return setLocal(items);
+            };
+
+            await install(t, env);
+
+            assert.equal(env.calls.uninstallUrls.length, 1);
+            assert.ok(!env.calls.uninstallUrls[0].includes("installed"), env.calls.uninstallUrls[0]);
+            assert.deepEqual(env.calls.createdTabs, [{ url: WELCOME_URL, active: true }]);
+            assert.ok(env.calls.errors.length > 0);
+        });
+
         test("a failing setUninstallURL still opens the welcome tab and sets the defaults", async (t) => {
             startClock(t);
             const env = load();
