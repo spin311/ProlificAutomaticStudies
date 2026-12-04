@@ -1362,9 +1362,9 @@ for (const build of BUILDS) {
 
                 // Act + Assert
                 assert.match(html, /It has alerted you to <strong id="sponsorPromptCount" class="prompt-count">0<\/strong> studies<\/h2>/);
-                assert.match(html, /Free and built in my spare time\. Sponsoring keeps it working when Prolific changes\./);
+                assert.match(html, /Free and built in my spare time\. Donations keep it working when Prolific changes\./);
                 assert.match(html, /<span class="prompt-badge" aria-hidden="true">&hearts;<\/span>/);
-                assert.match(html, /id="sponsorStart" type="button" class="btn btn-sponsor"><span aria-hidden="true">&hearts;<\/span> Sponsor from \$2<\/button>/);
+                assert.match(html, /id="sponsorStart" type="button" class="btn btn-sponsor"><span aria-hidden="true">&hearts;<\/span> Donate from \$2<\/button>/);
             });
         });
     });

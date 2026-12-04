@@ -252,6 +252,14 @@ for (const build of Object.keys(BUILDS)) {
             assert.doesNotMatch(html, /id="sponsorStart"[^>]*title=/);
         });
 
+        test("the support buttons say Donate, not Sponsor", () => {
+            const html = read("prod", "popup", "popup.html");
+            assert.match(html, /id="sponsorButton"[^>]*title="Donate once or monthly\. From \$5 a month, your name goes in the README\.">\s*<span class="sponsor-heart" aria-hidden="true">&hearts;<\/span> Donate\s*<\/a>/);
+            assert.match(html, /<p>Free and built in my spare time\. Donations keep it working when Prolific changes\.<\/p>/);
+            assert.match(html, /id="sponsorStart"[^>]*><span aria-hidden="true">&hearts;<\/span> Donate from \$2<\/button>/);
+            assert.doesNotMatch(html, /Sponsor/);
+        });
+
         test("no GitHub Sponsors link is left in the popup", () => {
             for (const file of [["prod", "popup", "popup.html"], ["prod", "dist", "popup.js"], ["dist", "popup.js"], ["src", "popup.ts"]]) {
                 assert.ok(!read(...file).includes("github.com/sponsors"), file.join("/"));
