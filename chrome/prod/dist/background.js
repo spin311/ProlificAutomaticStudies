@@ -335,11 +335,35 @@ function initialize() {
         }
     });
 }
+// The user's own alert sound: chosen in the popup's tab view and kept in storage.local
+// as a data: URL. The choice ("custom") syncs, the file does not, so a device without
+// it plays the default alert instead.
+const DEFAULT_AUDIO = "alert1.mp3";
+const CUSTOM_AUDIO_VALUE = "custom";
+const CUSTOM_SOUND_KEY = "customSound";
+const CUSTOM_SOUND_DATA_URL_PATTERN = /^data:audio\/[\w.+-]+;base64,/;
+function readCustomSoundDataUrl() {
+    return __awaiter(this, void 0, void 0, function* () {
+        var _a;
+        const result = yield chrome.storage.local.get(CUSTOM_SOUND_KEY);
+        const dataUrl = (_a = result[CUSTOM_SOUND_KEY]) === null || _a === void 0 ? void 0 : _a.dataUrl;
+        return typeof dataUrl === "string" && CUSTOM_SOUND_DATA_URL_PATTERN.test(dataUrl) ? dataUrl : null;
+    });
+}
+function getAlertSource(audio) {
+    return __awaiter(this, void 0, void 0, function* () {
+        var _a;
+        if (audio !== CUSTOM_AUDIO_VALUE)
+            return `/audio/${audio}`;
+        return (_a = yield readCustomSoundDataUrl()) !== null && _a !== void 0 ? _a : `/audio/${DEFAULT_AUDIO}`;
+    });
+}
 function playAudio() {
-    return __awaiter(this, arguments, void 0, function* (audio = 'alert1.mp3', volume) {
+    return __awaiter(this, arguments, void 0, function* (audio = DEFAULT_AUDIO, volume) {
+        const src = yield getAlertSource(audio !== null && audio !== void 0 ? audio : DEFAULT_AUDIO);
         yield setupOffscreenDocument('audio/audio.html');
         const req = {
-            audio: audio,
+            src: src,
             volume: volume
         };
         yield chrome.runtime.sendMessage({
