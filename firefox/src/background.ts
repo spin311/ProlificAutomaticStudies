@@ -72,8 +72,9 @@ function detectBrowser(userAgent: string, isFirefoxBuild: boolean): BrowserName 
 }
 
 // Query order is fixed; `installed` is left out when unknown (updates from before it was saved).
-function buildUninstallUrl(p: { extension: string; version: string; browser: BrowserName; lang: string; installed?: string }): string {
-    const params = new URLSearchParams({extension: p.extension, v: p.version, browser: p.browser, lang: p.lang});
+function buildUninstallUrl(p: { extension: string; version: string; browser: BrowserName; lang?: string; installed?: string }): string {
+    const params = new URLSearchParams({extension: p.extension, v: p.version, browser: p.browser});
+    if (p.lang) params.set("lang", p.lang);
     if (p.installed) params.set("installed", p.installed);
     return `${UNINSTALL_BASE_URL}?${params.toString()}`;
 }
@@ -85,14 +86,12 @@ function todayUtc(now: Date): string {
 // Never throws: a browser that refuses the address must not stop the other install steps.
 async function setUninstallPage(): Promise<void> {
     try {
-        const stored = await browser.storage.local.get([INSTALLED_ON_KEY]);
-        const installed = typeof stored[INSTALLED_ON_KEY] === "string" ? stored[INSTALLED_ON_KEY] : undefined;
+        // Firefox: browser settings and usage data would need opt-in consent
+        // (data_collection_permissions is "none"), so no lang and no install date.
         const url = buildUninstallUrl({
             extension: EXTENSION_NAME,
             version: browser.runtime.getManifest().version,
             browser: detectBrowser(navigator.userAgent, true),
-            lang: browser.i18n.getUILanguage(),
-            installed,
         });
         await browser.runtime.setUninstallURL(url);
     } catch (error) {
@@ -153,6 +152,8 @@ function isProlificStudiesList(url: string | undefined): boolean {
 }
 
 browser.runtime.onStartup.addListener(async () => {
+    // Firefox keeps the uninstall address only for the session.
+    await setUninstallPage();
     if (await getValueFromStorageBg(OPEN_PROLIFIC, false)) {
         await browser.tabs.create({ url: "https://app.prolific.com/", active: false });
     }

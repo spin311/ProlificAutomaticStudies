@@ -320,6 +320,7 @@ async function handleNewStudies(studies: Study[]) {
 }
 
 chrome.runtime.onStartup.addListener(async function(): Promise<void> {
+    await setUninstallPage();
     if (await getValueFromStorage(OPEN_PROLIFIC, false)) {
         await chrome.tabs.create({url: "https://app.prolific.com/", active: false});
     }

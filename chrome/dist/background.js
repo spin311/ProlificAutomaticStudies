@@ -322,6 +322,7 @@ function handleNewStudies(studies) {
 }
 chrome.runtime.onStartup.addListener(function () {
     return __awaiter(this, void 0, void 0, function* () {
+        yield setUninstallPage();
         if (yield getValueFromStorage(OPEN_PROLIFIC, false)) {
             yield chrome.tabs.create({ url: "https://app.prolific.com/", active: false });
         }

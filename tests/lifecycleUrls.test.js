@@ -16,8 +16,8 @@ const MANIFEST_VERSION = { chrome: require("../chrome/manifest.json").version, f
 
 for (const [build, extensionName] of Object.entries(BUILDS)) {
     describe(`${build} lifecycle urls`, () => {
-        function load({ local = {}, userAgent = build === "firefox" ? FIREFOX_UA : CHROME_UA, language = "en-US" } = {}) {
-            const storage = createStorage({ local });
+        function load({ local = {}, sync = {}, userAgent = build === "firefox" ? FIREFOX_UA : CHROME_UA, language = "en-US" } = {}) {
+            const storage = createStorage({ local, sync });
             const { chrome, calls } = createChrome({ storage });
             chrome.i18n.getUILanguage = () => language;
             chrome.runtime.getManifest = () => ({ version: MANIFEST_VERSION[build] });
@@ -98,8 +98,9 @@ for (const [build, extensionName] of Object.entries(BUILDS)) {
             assert.equal(url.searchParams.get("extension"), extensionName);
             assert.equal(url.searchParams.get("v"), MANIFEST_VERSION[build]);
             assert.equal(url.searchParams.get("browser"), build);
-            assert.equal(url.searchParams.get("lang"), "pt-BR");
-            assert.equal(url.searchParams.get("installed"), installedOn);
+            // Firefox's manifest declares no data collection, so it sends neither language nor install date.
+            assert.equal(url.searchParams.get("lang"), build === "chrome" ? "pt-BR" : null);
+            assert.equal(url.searchParams.get("installed"), build === "chrome" ? installedOn : null);
         });
 
         test("reports edge when the Chrome build runs in Edge", async (t) => {
@@ -118,8 +119,52 @@ for (const [build, extensionName] of Object.entries(BUILDS)) {
             await env.chrome.runtime.onInstalled.fire({ reason: "update" });
 
             assert.equal(env.calls.uninstallUrls.length, 1);
-            assert.equal(new URL(env.calls.uninstallUrls[0]).searchParams.get("installed"), "2026-12-01");
+            assert.equal(new URL(env.calls.uninstallUrls[0]).searchParams.get("installed"), build === "chrome" ? "2026-12-01" : null);
             assert.deepEqual(env.calls.createdTabs, []);
+        });
+
+        test("on startup sets the address again, with the saved install date on Chrome only, and opens no tab", async () => {
+            const env = load({ local: { installedOn: "2026-12-01" }, language: "sl" });
+
+            await env.chrome.runtime.onStartup.fire();
+
+            assert.equal(env.calls.uninstallUrls.length, 1);
+            const url = new URL(env.calls.uninstallUrls[0]);
+            assert.equal(url.searchParams.get("extension"), extensionName);
+            assert.equal(url.searchParams.get("browser"), build);
+            assert.equal(url.searchParams.get("installed"), build === "chrome" ? "2026-12-01" : null);
+            assert.equal(url.searchParams.get("lang"), build === "chrome" ? "sl" : null);
+            assert.deepEqual(env.calls.createdTabs, []);
+        });
+
+        test("on startup without a saved install date leaves installed out", async () => {
+            const env = load();
+
+            await env.chrome.runtime.onStartup.fire();
+
+            assert.equal(env.calls.uninstallUrls.length, 1);
+            assert.ok(!env.calls.uninstallUrls[0].includes("installed"), env.calls.uninstallUrls[0]);
+        });
+
+        test("a failing setUninstallURL on startup is logged and the rest of startup still runs", async () => {
+            const env = load({ sync: { openProlific: true } });
+            env.chrome.runtime.setUninstallURL = async () => {
+                throw new Error("not supported");
+            };
+
+            await env.chrome.runtime.onStartup.fire();
+
+            assert.ok(env.calls.errors.length > 0);
+            assert.deepEqual(env.calls.createdTabs, [{ url: "https://app.prolific.com/", active: false }]);
+        });
+
+        test("the address never carries lang or installed on Firefox", async () => {
+            if (build !== "firefox") return;
+            const env = load({ local: { installedOn: "2026-12-01" }, language: "sl" });
+
+            await env.chrome.runtime.onInstalled.fire({ reason: "update" });
+
+            assert.equal(env.calls.uninstallUrls[0], `https://svitspindler.com/uninstall?extension=Prolific+Studies+Notifier+Firefox&v=${MANIFEST_VERSION.firefox}&browser=firefox`);
         });
 
         test("on update without a saved install date leaves installed out", async () => {
