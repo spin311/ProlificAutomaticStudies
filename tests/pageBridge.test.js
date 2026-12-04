@@ -49,6 +49,15 @@ function requestProjectStudies(window) {
     return detail === null ? null : JSON.parse(detail);
 }
 
+function requestTakenStudies(window) {
+    let detail = null;
+    const onResult = (event) => { detail = event.detail; };
+    window.addEventListener("psn:taken-studies-result", onResult);
+    window.dispatchEvent(new CustomEvent("psn:taken-studies-request"));
+    window.removeEventListener("psn:taken-studies-result", onResult);
+    return detail === null ? null : JSON.parse(detail);
+}
+
 const BUILDS = ["chrome", "firefox"];
 
 for (const build of BUILDS) {
@@ -220,6 +229,69 @@ for (const build of BUILDS) {
 
             // Act + Assert
             assert.deepEqual(requestProjectStudies(window), []);
+        });
+    });
+
+    describe("taken studies", () => {
+        // Prolific's auth store (the signed-in user) and participant/submissions store,
+        // as Pinia exposes them: getters and state read as plain properties.
+        function fakeTakenStores({ activeStudyId = null, ongoingIds, submission = {}, submissions = [] } = {}) {
+            const currentUser = ongoingIds === undefined ? {} : { active_ongoing_study_ids: ongoingIds };
+            return [
+                ["auth", { activeStudyId, currentUser }],
+                ["participant/submissions", { submission, all: submissions }],
+            ];
+        }
+
+        function loadBridgeWithStores(stores) {
+            const app = { config: { globalProperties: { $pinia: { _s: new Map(stores) } } } };
+            return loadBridge(app);
+        }
+
+        test("answers with the study the user has reserved or started", () => {
+            // Arrange
+            const window = loadBridgeWithStores(fakeTakenStores({ activeStudyId: "6745aa000000000000000001" }));
+
+            // Act
+            const ids = requestTakenStudies(window);
+
+            // Assert
+            assert.deepEqual(ids, ["6745aa000000000000000001"]);
+        });
+
+        test("answers with the user's ongoing studies", () => {
+            // Arrange
+            const window = loadBridgeWithStores(fakeTakenStores({
+                ongoingIds: ["6745aa000000000000000002", "6745aa000000000000000003"],
+            }));
+
+            // Act + Assert
+            assert.deepEqual(requestTakenStudies(window), ["6745aa000000000000000002", "6745aa000000000000000003"]);
+        });
+
+        test("answers with the studies of the submissions the page has loaded", () => {
+            // Arrange: the Submissions page's list, and the submission of a study just finished
+            const window = loadBridgeWithStores(fakeTakenStores({
+                submission: { id: "s0", status: "AWAITING REVIEW", study: { id: "6745aa000000000000000004" } },
+                submissions: [
+                    { id: "s1", status: "APPROVED", study: { id: "6745aa000000000000000005", name: "A" } },
+                    { id: "s2", status: "RETURNED", study: { id: "6745aa000000000000000006", name: "B" } },
+                ],
+            }));
+
+            // Act + Assert
+            assert.deepEqual(requestTakenStudies(window),
+                ["6745aa000000000000000004", "6745aa000000000000000005", "6745aa000000000000000006"]);
+        });
+
+        test("answers with no studies when nothing is taken or the stores are missing", () => {
+            // Arrange
+            const empty = loadBridgeWithStores(fakeTakenStores());
+            const noApp = loadBridge(null);
+
+            // Act + Assert
+            assert.deepEqual(requestTakenStudies(empty), []);
+            assert.deepEqual(requestTakenStudies(noApp), []);
         });
     });
 

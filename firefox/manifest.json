@@ -15,6 +15,7 @@
       ],
       "js": [
         "dist/projectStudies.js",
+        "dist/takenStudies.js",
         "dist/content.js",
         "dist/tabWatchdog.js",
         "dist/fastMode.js",

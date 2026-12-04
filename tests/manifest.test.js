@@ -35,6 +35,19 @@ for (const build of Object.keys(EXPECTED)) {
                 { ...EXPECTED[build], optional_permissions: undefined });
         });
 
+        test("runs the taken studies script on Prolific pages", () => {
+            // Arrange
+            const manifest = readManifest(build, "prod");
+
+            // Act
+            const scripts = manifest.content_scripts
+                .filter((entry) => entry.matches.includes(PROLIFIC_HOST) && entry.world !== "MAIN")
+                .flatMap((entry) => entry.js);
+
+            // Assert
+            assert.ok(scripts.includes("dist/takenStudies.js"));
+        });
+
         test("store build matches the development build", () => {
             // Arrange + Act
             const dev = readManifest(build);
