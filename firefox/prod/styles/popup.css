@@ -1,6 +1,7 @@
 /* Prolific Studies Notifier popup.
-   One bold element (the blue header with the Sponsor button); everything
-   below is a quiet, left-aligned settings list. */
+   One bold element (the blue header with the Donate button); everything
+   below is a quiet, left-aligned settings list. Flat: no gradients or
+   decorative shadows, 6 px corners on panels and 4 px on controls. */
 
 :root {
     --mint: #e6f5f1;
@@ -17,7 +18,9 @@
     --sponsor-line: #f2cde1;
     --warning: #b45309;
     --danger: #c2413b;
-    --radius: 8px;
+    --hover: #f3faf8;
+    --radius: 6px;
+    --radius-sm: 4px;
 }
 
 * {
@@ -71,7 +74,7 @@ select {
 .app-logo {
     width: 32px;
     height: 32px;
-    border-radius: 7px;
+    border-radius: var(--radius);
     background: #fff;
     padding: 3px;
 }
@@ -102,10 +105,10 @@ select {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 6px 11px;
-    border-radius: 999px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
     background: #fff;
-    color: var(--sponsor);
+    color: var(--ink);
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
@@ -116,39 +119,32 @@ select {
 }
 
 .sponsor-heart {
+    color: var(--sponsor);
     font-size: 14px;
     line-height: 1;
 }
 
 /* ---------- Tabs ---------- */
 
+/* Text tabs over one line; the active tab is underlined in the brand colour.
+   popup.ts toggles .active on the li. */
 .tabs ul {
     display: flex;
-    gap: 4px;
-    margin: 10px 12px 0;
-    padding: 3px;
+    margin: 0;
+    padding: 0 12px;
     list-style: none;
-    background: rgba(34, 130, 173, 0.1);
-    border-radius: var(--radius);
+    border-bottom: 1px solid var(--line);
 }
 
 .tabs li {
     flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 6px 0;
-    border-radius: 6px;
+    margin-bottom: -1px;
+    padding: 9px 0 6px;
+    border-bottom: 2px solid transparent;
     color: var(--muted);
     font-weight: 500;
+    text-align: center;
     cursor: pointer;
-}
-
-.tabs li img {
-    width: 14px;
-    height: 14px;
-    opacity: 0.7;
 }
 
 .tabs li:hover {
@@ -156,13 +152,9 @@ select {
 }
 
 .tabs li.active {
-    background: var(--surface);
     color: var(--brand-dark);
-    box-shadow: 0 1px 2px rgba(18, 49, 61, 0.12);
-}
-
-.tabs li.active img {
-    opacity: 1;
+    font-weight: 600;
+    border-bottom-color: var(--brand);
 }
 
 main {
@@ -321,7 +313,7 @@ input[type="text"],
     height: 28px;
     padding: 0 8px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: var(--surface);
 }
 
@@ -359,7 +351,7 @@ input[type="range"] {
     height: 28px;
     padding: 0 12px;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: var(--brand);
     color: #fff;
     font-weight: 500;
@@ -383,7 +375,7 @@ input[type="range"] {
 }
 
 .btn-quiet:hover {
-    background: #f3faf8;
+    background: var(--hover);
 }
 
 .reset-btn {
@@ -421,25 +413,28 @@ input[type="range"] {
     border-bottom: 1px solid var(--line);
 }
 
+/* A segmented control like the Studies tab's All / Saved switch. */
 .alerts ul {
     display: flex;
     margin: 0;
     padding: 2px;
     list-style: none;
-    background: var(--mint);
-    border-radius: 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
 }
 
 .alerts li {
-    padding: 3px 9px;
-    border-radius: 5px;
+    padding: 2px 9px;
+    border-radius: var(--radius-sm);
     color: var(--muted);
     cursor: pointer;
 }
 
 .alerts li.active {
-    background: var(--brand);
-    color: #fff;
+    background: var(--mint);
+    color: var(--ink);
+    font-weight: 600;
 }
 
 /* ---------- Tooltips ---------- */
@@ -471,7 +466,7 @@ input[type="range"] {
     right: 8px;
     z-index: 10;
     padding: 8px 10px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: var(--ink);
     color: #fff;
     font-size: 0.9rem;
@@ -555,7 +550,7 @@ input[type="range"] {
     display: inline-flex;
     padding: 2px;
     border: 1px solid var(--line);
-    border-radius: 7px;
+    border-radius: var(--radius-sm);
     background: var(--surface);
 }
 
@@ -563,15 +558,21 @@ input[type="range"] {
     height: 24px;
     padding: 0 10px;
     border: none;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--muted);
     cursor: pointer;
 }
 
+.view-btn:hover {
+    color: var(--ink);
+}
+
+/* Neutral, not filled blue: a pressed filter, not a call to action. */
 .view-btn[aria-pressed="true"] {
-    background: var(--brand);
-    color: #fff;
+    background: var(--mint);
+    color: var(--ink);
+    font-weight: 600;
 }
 
 .saved-count {
@@ -592,7 +593,7 @@ input[type="range"] {
     display: grid;
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius);
 }
 
 /* List: one study per compact row, the title across the top, then the pay line and
@@ -686,7 +687,7 @@ input[type="range"] {
     height: 26px;
     padding: 0;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: transparent;
     cursor: pointer;
 }
@@ -831,7 +832,7 @@ body.is-tab #studies-container {
     align-items: center;
     gap: 4px;
     padding: 2px 4px 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     background: var(--mint);
     color: var(--brand-dark);
 }
@@ -841,7 +842,7 @@ body.is-tab #studies-container {
     background: none;
     line-height: 1.2;
     padding: 0 5px;
-    border-radius: 50%;
+    border-radius: var(--radius-sm);
     color: var(--muted);
     cursor: pointer;
 }
@@ -865,7 +866,7 @@ body.is-tab #studies-container {
     margin: 0 0 2px;
     font-size: 1rem;
     font-weight: 600;
-    color: var(--brand-dark);
+    color: var(--ink);
 }
 
 .review-card p {
@@ -898,48 +899,18 @@ body.is-tab #studies-container {
 
 /* ---------- Sponsor prompt ---------- */
 
-/* The header's pink Sponsor colour, as a soft tint, a heart badge beside the copy and a
-   pink button, so the milestone reads as a thank-you rather than another settings box. */
+/* The review card's layout; pink only in the border, the count and the Donate button. */
 .sponsor-card {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 10px;
-    background: linear-gradient(135deg, var(--sponsor-soft) 0%, var(--surface) 75%);
     border-color: var(--sponsor-line);
-}
-
-.sponsor-card h2,
-.sponsor-card p {
-    grid-column: 2;
 }
 
 .sponsor-card h2 {
     margin-bottom: 1px;
-    color: var(--ink);
 }
 
 .sponsor-card p {
     margin-bottom: 9px;
     font-size: 0.95rem;
-}
-
-.sponsor-card .review-actions {
-    grid-column: 1 / -1;
-}
-
-.prompt-badge {
-    grid-row: 1 / span 2;
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #e0619f, var(--sponsor));
-    box-shadow: 0 2px 6px rgba(191, 57, 137, 0.3);
-    color: #fff;
-    font-size: 17px;
-    line-height: 1;
-    animation: heartbeat 1.4s ease-in-out 0.4s 2;
 }
 
 .prompt-count {
@@ -955,18 +926,6 @@ body.is-tab #studies-container {
 
 .review-actions .btn-sponsor:hover {
     background: var(--sponsor-dark);
-}
-
-@keyframes heartbeat {
-    0%, 40%, 100% {
-        transform: scale(1);
-    }
-    12% {
-        transform: scale(1.14);
-    }
-    26% {
-        transform: scale(1.06);
-    }
 }
 
 /* ---------- Footer ---------- */
@@ -1047,9 +1006,5 @@ body.is-tab #studies-container {
     .tooltip-icon::after,
     .promo-tile {
         transition: none;
-    }
-
-    .prompt-badge {
-        animation: none;
     }
 }

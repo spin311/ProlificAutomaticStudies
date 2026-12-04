@@ -1356,15 +1356,18 @@ for (const build of BUILDS) {
                 assert.equal(elements.sponsorPrompt.hidden, true);
             });
 
-            test("popup HTML carries the sponsor card copy, heart badge and pink button", () => {
+            test("popup HTML carries the sponsor card copy and pink button, with no badge", () => {
                 // Arrange
                 const html = fs.readFileSync(path.join(__dirname, "..", build, "prod", "popup", "popup.html"), "utf8");
 
-                // Act + Assert
-                assert.match(html, /It has alerted you to <strong id="sponsorPromptCount" class="prompt-count">0<\/strong> studies<\/h2>/);
-                assert.match(html, /Free and built in my spare time\. Donations keep it working when Prolific changes\./);
-                assert.match(html, /<span class="prompt-badge" aria-hidden="true">&hearts;<\/span>/);
-                assert.match(html, /id="sponsorStart" type="button" class="btn btn-sponsor"><span aria-hidden="true">&hearts;<\/span> Donate from \$2<\/button>/);
+                // Act
+                const card = html.match(/<section id="sponsorPrompt"[\s\S]*?<\/section>/)?.[0] ?? "";
+
+                // Assert
+                assert.match(card, /It has alerted you to <strong id="sponsorPromptCount" class="prompt-count">0<\/strong> studies<\/h2>/);
+                assert.match(card, /Free and built in my spare time\. Donations keep it working when Prolific changes\./);
+                assert.doesNotMatch(card, /prompt-badge/);
+                assert.match(card, /id="sponsorStart" type="button" class="btn btn-sponsor"><span aria-hidden="true">&hearts;<\/span> Donate from \$2<\/button>/);
             });
         });
     });
