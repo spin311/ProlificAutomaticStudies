@@ -98,7 +98,7 @@ const study = (id, title, researcher = "A lab", overrides = {}) => ({
 class FakeFileReader {
     readAsDataURL(file) {
         setImmediate(() => {
-            this.result = `data:${file.type};base64,SUQzBAAAAAAA`;
+            this.result = `data:${file.type || "application/octet-stream"};base64,SUQzBAAAAAAA`;
             this.onload?.();
         });
     }
@@ -1173,7 +1173,7 @@ for (const build of BUILDS) {
 
                 // Assert
                 assert.equal(withSound.elements.customSoundName.textContent, "ding.mp3");
-                assert.equal(withoutSound.elements.customSoundName.textContent, "No sound on this device yet");
+                assert.equal(withoutSound.elements.customSoundName.textContent, "No file on this device: Alert 1 plays");
             });
 
             test("Choose file opens the tab view on Settings, since a popup closes for a file dialog", async () => {
@@ -1229,6 +1229,68 @@ for (const build of BUILDS) {
                 assert.equal(elements.customSoundName.textContent, "ding.mp3");
                 assert.equal(elements.customSoundStatus.hidden, false);
                 assert.equal(elements.customSoundStatus.classList.contains("is-error"), false);
+            });
+
+            // The background only plays data: URLs of this form (background.ts).
+            const BACKGROUND_DATA_URL_PATTERN = /^data:audio\/[\w.+-]+;base64,/;
+
+            test("takes an audio file the system gives no type, by its name", async () => {
+                // Arrange
+                const { popup, elements, storage } = openPopup({ sync: { audio: "custom" }, search: "?view=tab" });
+                await popup.setupSoundChoice();
+
+                // Act
+                await pickFile(elements, audioFile({ name: "chime.ogg", type: "" }));
+
+                // Assert
+                assert.equal(storage.local.data.customSound?.dataUrl, "data:audio/ogg;base64,SUQzBAAAAAAA");
+            });
+
+            test("stores the type without its parameters, the form the background plays", async () => {
+                // Arrange
+                const { popup, elements, storage } = openPopup({ sync: { audio: "custom" }, search: "?view=tab" });
+                await popup.setupSoundChoice();
+
+                // Act
+                await pickFile(elements, audioFile({ name: "chime.opus", type: "audio/ogg; codecs=opus" }));
+
+                // Assert
+                const { dataUrl } = storage.local.data.customSound;
+                assert.equal(dataUrl, "data:audio/ogg;base64,SUQzBAAAAAAA");
+                assert.match(dataUrl, BACKGROUND_DATA_URL_PATTERN);
+            });
+
+            test("keeps Choose file disabled while a file is being saved", async () => {
+                // Arrange
+                const { popup, elements } = openPopup({ sync: { audio: "custom" }, search: "?view=tab" });
+                await popup.setupSoundChoice();
+                elements.customSoundFile.files = [audioFile()];
+
+                // Act
+                const saving = elements.customSoundFile.listeners.change();
+                const disabledWhileSaving = elements.chooseCustomSound.disabled;
+                await saving;
+
+                // Assert
+                assert.equal(disabledWhileSaving, true);
+                assert.equal(elements.chooseCustomSound.disabled, false);
+            });
+
+            test("says so when the file was saved but Custom sound could not be chosen", async () => {
+                // Arrange
+                const { popup, elements, storage } = openPopup({ sync: { audio: "alert1.mp3" }, search: "?view=tab" });
+                await popup.setupSoundChoice();
+                storage.sync.set = async () => {
+                    throw new Error("MAX_WRITE_OPERATIONS_PER_MINUTE quota exceeded");
+                };
+
+                // Act
+                await pickFile(elements, audioFile());
+
+                // Assert
+                assert.equal(storage.local.data.customSound?.name, "ding.mp3");
+                assert.ok(elements.customSoundStatus.classList.contains("is-error"));
+                assert.match(elements.customSoundStatus.textContent, /Custom sound/);
             });
 
             test("turns down a file that is not audio", async () => {

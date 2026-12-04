@@ -48,6 +48,18 @@ for (const build of Object.keys(EXPECTED)) {
             assert.ok(scripts.includes("dist/takenStudies.js"));
         });
 
+        test("every script the store build lists is in the store folder", () => {
+            // Arrange
+            const manifest = readManifest(build, "prod");
+
+            // Act
+            const missing = manifest.content_scripts.flatMap((entry) => entry.js)
+                .filter((file) => !fs.existsSync(path.join(__dirname, "..", build, "prod", file)));
+
+            // Assert
+            assert.deepEqual(missing, []);
+        });
+
         test("store build matches the development build", () => {
             // Arrange + Act
             const dev = readManifest(build);

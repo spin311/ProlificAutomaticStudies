@@ -227,6 +227,12 @@ const CUSTOM_SOUND = "customSound";
 const CUSTOM_SOUND_MAX_BYTES = 1024 * 1024;
 const CUSTOM_SOUND_CHECK_TIMEOUT_MS = 5 * 1000;
 const SETTINGS_TAB_VIEW_URL = `${TAB_VIEW_URL}&section=settings`;
+// Some systems give no type, or a video/ one, for these; the file name decides then.
+const AUDIO_TYPES_BY_EXTENSION: Record<string, string> = {
+    mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg",
+    m4a: "audio/mp4", aac: "audio/aac", flac: "audio/flac", weba: "audio/webm",
+};
+const BASE64_MARKER = ";base64,";
 
 function getAudioSelect(): HTMLSelectElement | null {
     return document.getElementById("selectAudio") as HTMLSelectElement | null;
@@ -251,11 +257,20 @@ async function showCustomSoundName(): Promise<void> {
     if (!nameElement) return;
     const result = await chrome.storage.local.get(CUSTOM_SOUND);
     const name: unknown = result[CUSTOM_SOUND]?.name;
-    nameElement.textContent = typeof name === "string" ? name : "No sound on this device yet";
+    nameElement.textContent = typeof name === "string" ? name : "No file on this device: Alert 1 plays";
 }
 
-function getCustomSoundProblem(file: File): string | null {
-    if (!file.type.startsWith("audio/")) return "That is not an audio file. Choose an mp3, wav or ogg file.";
+// The type the sound is stored and played as, without parameters
+// ("audio/ogg; codecs=opus" is stored as "audio/ogg"), or null if it is not audio.
+function getAudioType(file: File): string | null {
+    const type = file.type.split(";")[0].trim().toLowerCase();
+    if (type.startsWith("audio/")) return type;
+    const extension = file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "";
+    return AUDIO_TYPES_BY_EXTENSION[extension] ?? null;
+}
+
+function getCustomSoundProblem(file: File, audioType: string | null): string | null {
+    if (!audioType) return "That is not an audio file. Choose an mp3, wav or ogg file.";
     if (file.size > CUSTOM_SOUND_MAX_BYTES) {
         const megabytes = (file.size / CUSTOM_SOUND_MAX_BYTES).toFixed(1);
         return `That file is ${megabytes} MB. Choose one under 1 MB: a few seconds of sound is enough.`;
@@ -272,6 +287,13 @@ function readFileAsDataUrl(file: File): Promise<string> {
         reader.onerror = () => reject(reader.error ?? new Error("The file could not be read"));
         reader.readAsDataURL(file);
     });
+}
+
+// Puts the stored type on the file's data: URL, in the form background.ts plays.
+function toAudioDataUrl(dataUrl: string, audioType: string): string {
+    const markerIndex = dataUrl.indexOf(BASE64_MARKER);
+    if (markerIndex === -1) throw new Error("The file was not read as base64");
+    return `data:${audioType}${BASE64_MARKER}${dataUrl.slice(markerIndex + BASE64_MARKER.length)}`;
 }
 
 // Loads the sound the way an alert will, so a file this browser can't play is turned
@@ -292,18 +314,30 @@ function canPlaySound(src: string): Promise<boolean> {
 }
 
 async function saveCustomSound(file: File): Promise<void> {
-    const problem = getCustomSoundProblem(file);
-    if (problem) return setCustomSoundStatus(problem, true);
+    const audioType = getAudioType(file);
+    const problem = getCustomSoundProblem(file, audioType);
+    if (problem !== null || audioType === null) return setCustomSoundStatus(problem ?? "", true);
+    let dataUrl: string;
     try {
-        const dataUrl = await readFileAsDataUrl(file);
-        if (!await canPlaySound(dataUrl)) {
-            return setCustomSoundStatus("This browser can't play that file. Try an mp3 or wav file.", true);
-        }
+        dataUrl = toAudioDataUrl(await readFileAsDataUrl(file), audioType);
+    } catch (error) {
+        console.error("Prolific Studies Notifier: could not read the custom sound", error);
+        return setCustomSoundStatus("That file could not be read. Try another one.", true);
+    }
+    if (!await canPlaySound(dataUrl)) {
+        return setCustomSoundStatus("This browser can't play that file. Try an mp3 or wav file.", true);
+    }
+    try {
         await chrome.storage.local.set({[CUSTOM_SOUND]: {name: file.name, dataUrl}});
-        await chrome.storage.sync.set({audio: CUSTOM_AUDIO});
     } catch (error) {
         console.error("Prolific Studies Notifier: could not save the custom sound", error);
         return setCustomSoundStatus("That file could not be saved. Try a smaller one.", true);
+    }
+    try {
+        await chrome.storage.sync.set({audio: CUSTOM_AUDIO});
+    } catch (error) {
+        console.error("Prolific Studies Notifier: could not choose the custom sound", error);
+        return setCustomSoundStatus("The file was saved, but Custom sound could not be chosen. Choose it in the list.", true);
     }
     const select = getAudioSelect();
     if (select) select.value = CUSTOM_AUDIO;
@@ -316,7 +350,7 @@ async function setupSoundChoice(): Promise<void> {
     await setSelectState("selectAudio", "audio", showCustomSoundRow);
     showCustomSoundRow();
     await showCustomSoundName();
-    const chooseButton = document.getElementById("chooseCustomSound");
+    const chooseButton = document.getElementById("chooseCustomSound") as HTMLButtonElement | null;
     const fileInput = document.getElementById("customSoundFile") as HTMLInputElement | null;
     if (!chooseButton || !fileInput) return;
     chooseButton.addEventListener("click", async () => {
@@ -327,7 +361,14 @@ async function setupSoundChoice(): Promise<void> {
         const file = fileInput.files?.[0];
         // Lets the same file be picked again after it was turned down.
         fileInput.value = "";
-        if (file) await saveCustomSound(file);
+        if (!file) return;
+        // One file at a time, so a slow file can't overwrite one picked after it.
+        chooseButton.disabled = true;
+        try {
+            await saveCustomSound(file);
+        } finally {
+            chooseButton.disabled = false;
+        }
     });
 }
 
