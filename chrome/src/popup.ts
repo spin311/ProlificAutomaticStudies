@@ -4,7 +4,7 @@ const REVIEW_PROMPT_MIN_STUDIES = 10;
 const SPONSOR_PROMPT_KEY = "sponsorPrompt";
 const SPONSOR_PROMPT_MIN_STUDIES = 100;
 const SPONSOR_PROMPT_DELAY_MS = 7 * 24 * 60 * 60 * 1000;
-const SPONSOR_MILESTONE_URL = "https://github.com/sponsors/spin311?metadata_source=ProlificAutomaticStudies-milestone";
+const SPONSOR_MILESTONE_URL = "https://svitspindler.com/donate?src=ProlificAutomaticStudies-milestone";
 
 // Store review pages. Chrome: only the Web Store build gets the prompt, so unpacked
 // dev builds and other listings (e.g. Edge Add-ons) never point at the wrong store.

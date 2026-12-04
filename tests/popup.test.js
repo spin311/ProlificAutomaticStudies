@@ -1206,7 +1206,7 @@ for (const build of BUILDS) {
             const DAY = 24 * 60 * 60 * 1000;
             const NOW = 1_800_000_000_000;
             const STORE_ID = "mlicfddkgjkeajfgkihplfbgpmbonbao";
-            const MILESTONE_URL = "https://github.com/sponsors/spin311?metadata_source=ProlificAutomaticStudies-milestone";
+            const MILESTONE_URL = "https://svitspindler.com/donate?src=ProlificAutomaticStudies-milestone";
             const storeId = build === "chrome" ? STORE_ID : undefined;
             const reviewUrl = (popup) => (build === "chrome" ? popup.getReviewUrl(STORE_ID) : popup.getReviewUrl());
             const state = (popup, overrides = {}) => ({
@@ -1364,7 +1364,7 @@ for (const build of BUILDS) {
                 assert.match(html, /It has alerted you to <strong id="sponsorPromptCount" class="prompt-count">0<\/strong> studies<\/h2>/);
                 assert.match(html, /Free and built in my spare time\. Sponsoring keeps it working when Prolific changes\./);
                 assert.match(html, /<span class="prompt-badge" aria-hidden="true">&hearts;<\/span>/);
-                assert.match(html, /id="sponsorStart" type="button" class="btn btn-sponsor" title="On GitHub, monthly or one-time"><span aria-hidden="true">&hearts;<\/span> Sponsor from \$2<\/button>/);
+                assert.match(html, /id="sponsorStart" type="button" class="btn btn-sponsor"><span aria-hidden="true">&hearts;<\/span> Sponsor from \$2<\/button>/);
             });
         });
     });
