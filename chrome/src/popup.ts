@@ -216,6 +216,121 @@ function setupTabView(): void {
     openInTab?.addEventListener("click", () => chrome.tabs.create({url: chrome.runtime.getURL(TAB_VIEW_URL)}));
 }
 
+// ---------- Sound choice and the user's own sound ----------
+// The user's own alert sound is kept in storage.local as a data: URL: storage.sync
+// allows only 8 KB per item. Only the choice ("custom") syncs, and background.ts
+// plays Alert 1 on a device without the file. Files are picked in the tab view,
+// because Firefox closes a popup as soon as a file dialog opens.
+const CUSTOM_AUDIO = "custom";
+const CUSTOM_SOUND = "customSound";
+// Seconds of sound, and small enough for storage.local's 5 MB on Chrome 111-113.
+const CUSTOM_SOUND_MAX_BYTES = 1024 * 1024;
+const CUSTOM_SOUND_CHECK_TIMEOUT_MS = 5 * 1000;
+const SETTINGS_TAB_VIEW_URL = `${TAB_VIEW_URL}&section=settings`;
+
+function getAudioSelect(): HTMLSelectElement | null {
+    return document.getElementById("selectAudio") as HTMLSelectElement | null;
+}
+
+function showCustomSoundRow(): void {
+    const row = document.getElementById("customSoundRow");
+    if (row) row.hidden = getAudioSelect()?.value !== CUSTOM_AUDIO;
+}
+
+function setCustomSoundStatus(message: string, isError: boolean): void {
+    const status = document.getElementById("customSoundStatus");
+    if (!status) return;
+    status.textContent = message;
+    status.hidden = false;
+    if (isError) status.classList.add("is-error");
+    else status.classList.remove("is-error");
+}
+
+async function showCustomSoundName(): Promise<void> {
+    const nameElement = document.getElementById("customSoundName");
+    if (!nameElement) return;
+    const result = await chrome.storage.local.get(CUSTOM_SOUND);
+    const name: unknown = result[CUSTOM_SOUND]?.name;
+    nameElement.textContent = typeof name === "string" ? name : "No sound on this device yet";
+}
+
+function getCustomSoundProblem(file: File): string | null {
+    if (!file.type.startsWith("audio/")) return "That is not an audio file. Choose an mp3, wav or ogg file.";
+    if (file.size > CUSTOM_SOUND_MAX_BYTES) {
+        const megabytes = (file.size / CUSTOM_SOUND_MAX_BYTES).toFixed(1);
+        return `That file is ${megabytes} MB. Choose one under 1 MB: a few seconds of sound is enough.`;
+    }
+    return null;
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === "string"
+            ? resolve(reader.result)
+            : reject(new Error("The file could not be read"));
+        reader.onerror = () => reject(reader.error ?? new Error("The file could not be read"));
+        reader.readAsDataURL(file);
+    });
+}
+
+// Loads the sound the way an alert will, so a file this browser can't play is turned
+// down now instead of failing silently at the next study.
+function canPlaySound(src: string): Promise<boolean> {
+    return new Promise((resolve) => {
+        const audio = new Audio();
+        const finish = (isPlayable: boolean): void => {
+            clearTimeout(timer);
+            resolve(isPlayable);
+        };
+        const timer = setTimeout(() => finish(false), CUSTOM_SOUND_CHECK_TIMEOUT_MS);
+        audio.addEventListener("loadedmetadata", () => finish(true));
+        audio.addEventListener("error", () => finish(false));
+        audio.preload = "metadata";
+        audio.src = src;
+    });
+}
+
+async function saveCustomSound(file: File): Promise<void> {
+    const problem = getCustomSoundProblem(file);
+    if (problem) return setCustomSoundStatus(problem, true);
+    try {
+        const dataUrl = await readFileAsDataUrl(file);
+        if (!await canPlaySound(dataUrl)) {
+            return setCustomSoundStatus("This browser can't play that file. Try an mp3 or wav file.", true);
+        }
+        await chrome.storage.local.set({[CUSTOM_SOUND]: {name: file.name, dataUrl}});
+        await chrome.storage.sync.set({audio: CUSTOM_AUDIO});
+    } catch (error) {
+        console.error("Prolific Studies Notifier: could not save the custom sound", error);
+        return setCustomSoundStatus("That file could not be saved. Try a smaller one.", true);
+    }
+    const select = getAudioSelect();
+    if (select) select.value = CUSTOM_AUDIO;
+    showCustomSoundRow();
+    await showCustomSoundName();
+    setCustomSoundStatus("Saved. Test plays it.", false);
+}
+
+async function setupSoundChoice(): Promise<void> {
+    await setSelectState("selectAudio", "audio", showCustomSoundRow);
+    showCustomSoundRow();
+    await showCustomSoundName();
+    const chooseButton = document.getElementById("chooseCustomSound");
+    const fileInput = document.getElementById("customSoundFile") as HTMLInputElement | null;
+    if (!chooseButton || !fileInput) return;
+    chooseButton.addEventListener("click", async () => {
+        if (isTabView()) return fileInput.click();
+        await chrome.tabs.create({url: chrome.runtime.getURL(SETTINGS_TAB_VIEW_URL)});
+    });
+    fileInput.addEventListener("change", async () => {
+        const file = fileInput.files?.[0];
+        // Lets the same file be picked again after it was turned down.
+        fileInput.value = "";
+        if (file) await saveCustomSound(file);
+    });
+}
+
 const STUDY_LIST_KEYS = ["currentStudies", BOOKMARKED_STUDIES, OPENED_STUDY_IDS, TAKEN_STUDY_IDS];
 
 function isStudiesSectionShown(): boolean {
@@ -514,7 +629,9 @@ async function setCurrentActiveTab(): Promise<void> {
     const result = await chrome.storage.sync.get("activeTab");
     const savedTab = result["activeTab"];
     if (isTabView()) {
-        await changeTab("studies");
+        // Settings when opened to pick a sound file; otherwise the list it is opened for.
+        const section = new URLSearchParams(globalThis.location?.search ?? "").get("section");
+        await changeTab(section !== null && POPUP_TABS.includes(section) ? section : "studies");
         return;
     }
     // A missing or unknown tab would hide every section, leaving only the tab bar.
@@ -836,7 +953,7 @@ async function renderPopup() {
     await setInputState("fastModeInterval", "fastModeInterval", chrome.storage.local);
 
     await setAlertState();
-    await setSelectState("selectAudio", "audio");
+    await setupSoundChoice();
     await setSelectState("sort-studies", "sortStudies", () => showStudiesFromTop());
 
     const volume = document.getElementById("volume") as HTMLInputElement;

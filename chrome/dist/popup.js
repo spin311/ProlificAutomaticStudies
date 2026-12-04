@@ -208,6 +208,132 @@ function setupTabView() {
     }
     openInTab === null || openInTab === void 0 ? void 0 : openInTab.addEventListener("click", () => chrome.tabs.create({ url: chrome.runtime.getURL(TAB_VIEW_URL) }));
 }
+// ---------- Sound choice and the user's own sound ----------
+// The user's own alert sound is kept in storage.local as a data: URL: storage.sync
+// allows only 8 KB per item. Only the choice ("custom") syncs, and background.ts
+// plays Alert 1 on a device without the file. Files are picked in the tab view,
+// because Firefox closes a popup as soon as a file dialog opens.
+const CUSTOM_AUDIO = "custom";
+const CUSTOM_SOUND = "customSound";
+// Seconds of sound, and small enough for storage.local's 5 MB on Chrome 111-113.
+const CUSTOM_SOUND_MAX_BYTES = 1024 * 1024;
+const CUSTOM_SOUND_CHECK_TIMEOUT_MS = 5 * 1000;
+const SETTINGS_TAB_VIEW_URL = `${TAB_VIEW_URL}&section=settings`;
+function getAudioSelect() {
+    return document.getElementById("selectAudio");
+}
+function showCustomSoundRow() {
+    var _a;
+    const row = document.getElementById("customSoundRow");
+    if (row)
+        row.hidden = ((_a = getAudioSelect()) === null || _a === void 0 ? void 0 : _a.value) !== CUSTOM_AUDIO;
+}
+function setCustomSoundStatus(message, isError) {
+    const status = document.getElementById("customSoundStatus");
+    if (!status)
+        return;
+    status.textContent = message;
+    status.hidden = false;
+    if (isError)
+        status.classList.add("is-error");
+    else
+        status.classList.remove("is-error");
+}
+function showCustomSoundName() {
+    return __awaiter(this, void 0, void 0, function* () {
+        var _a;
+        const nameElement = document.getElementById("customSoundName");
+        if (!nameElement)
+            return;
+        const result = yield chrome.storage.local.get(CUSTOM_SOUND);
+        const name = (_a = result[CUSTOM_SOUND]) === null || _a === void 0 ? void 0 : _a.name;
+        nameElement.textContent = typeof name === "string" ? name : "No sound on this device yet";
+    });
+}
+function getCustomSoundProblem(file) {
+    if (!file.type.startsWith("audio/"))
+        return "That is not an audio file. Choose an mp3, wav or ogg file.";
+    if (file.size > CUSTOM_SOUND_MAX_BYTES) {
+        const megabytes = (file.size / CUSTOM_SOUND_MAX_BYTES).toFixed(1);
+        return `That file is ${megabytes} MB. Choose one under 1 MB: a few seconds of sound is enough.`;
+    }
+    return null;
+}
+function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === "string"
+            ? resolve(reader.result)
+            : reject(new Error("The file could not be read"));
+        reader.onerror = () => { var _a; return reject((_a = reader.error) !== null && _a !== void 0 ? _a : new Error("The file could not be read")); };
+        reader.readAsDataURL(file);
+    });
+}
+// Loads the sound the way an alert will, so a file this browser can't play is turned
+// down now instead of failing silently at the next study.
+function canPlaySound(src) {
+    return new Promise((resolve) => {
+        const audio = new Audio();
+        const finish = (isPlayable) => {
+            clearTimeout(timer);
+            resolve(isPlayable);
+        };
+        const timer = setTimeout(() => finish(false), CUSTOM_SOUND_CHECK_TIMEOUT_MS);
+        audio.addEventListener("loadedmetadata", () => finish(true));
+        audio.addEventListener("error", () => finish(false));
+        audio.preload = "metadata";
+        audio.src = src;
+    });
+}
+function saveCustomSound(file) {
+    return __awaiter(this, void 0, void 0, function* () {
+        const problem = getCustomSoundProblem(file);
+        if (problem)
+            return setCustomSoundStatus(problem, true);
+        try {
+            const dataUrl = yield readFileAsDataUrl(file);
+            if (!(yield canPlaySound(dataUrl))) {
+                return setCustomSoundStatus("This browser can't play that file. Try an mp3 or wav file.", true);
+            }
+            yield chrome.storage.local.set({ [CUSTOM_SOUND]: { name: file.name, dataUrl } });
+            yield chrome.storage.sync.set({ audio: CUSTOM_AUDIO });
+        }
+        catch (error) {
+            console.error("Prolific Studies Notifier: could not save the custom sound", error);
+            return setCustomSoundStatus("That file could not be saved. Try a smaller one.", true);
+        }
+        const select = getAudioSelect();
+        if (select)
+            select.value = CUSTOM_AUDIO;
+        showCustomSoundRow();
+        yield showCustomSoundName();
+        setCustomSoundStatus("Saved. Test plays it.", false);
+    });
+}
+function setupSoundChoice() {
+    return __awaiter(this, void 0, void 0, function* () {
+        yield setSelectState("selectAudio", "audio", showCustomSoundRow);
+        showCustomSoundRow();
+        yield showCustomSoundName();
+        const chooseButton = document.getElementById("chooseCustomSound");
+        const fileInput = document.getElementById("customSoundFile");
+        if (!chooseButton || !fileInput)
+            return;
+        chooseButton.addEventListener("click", () => __awaiter(this, void 0, void 0, function* () {
+            if (isTabView())
+                return fileInput.click();
+            yield chrome.tabs.create({ url: chrome.runtime.getURL(SETTINGS_TAB_VIEW_URL) });
+        }));
+        fileInput.addEventListener("change", () => __awaiter(this, void 0, void 0, function* () {
+            var _a;
+            const file = (_a = fileInput.files) === null || _a === void 0 ? void 0 : _a[0];
+            // Lets the same file be picked again after it was turned down.
+            fileInput.value = "";
+            if (file)
+                yield saveCustomSound(file);
+        }));
+    });
+}
 const STUDY_LIST_KEYS = ["currentStudies", BOOKMARKED_STUDIES, OPENED_STUDY_IDS, TAKEN_STUDY_IDS];
 function isStudiesSectionShown() {
     const studies = document.getElementById("studies");
@@ -490,10 +616,13 @@ function setTabState(elementId, storageValue) {
 const POPUP_TABS = ["settings", "studies", "filters"];
 function setCurrentActiveTab() {
     return __awaiter(this, void 0, void 0, function* () {
+        var _a, _b;
         const result = yield chrome.storage.sync.get("activeTab");
         const savedTab = result["activeTab"];
         if (isTabView()) {
-            yield changeTab("studies");
+            // Settings when opened to pick a sound file; otherwise the list it is opened for.
+            const section = new URLSearchParams((_b = (_a = globalThis.location) === null || _a === void 0 ? void 0 : _a.search) !== null && _b !== void 0 ? _b : "").get("section");
+            yield changeTab(section !== null && POPUP_TABS.includes(section) ? section : "studies");
             return;
         }
         // A missing or unknown tab would hide every section, leaving only the tab bar.
@@ -832,7 +961,7 @@ function renderPopup() {
         yield setInputState("studyHistoryLen", "studyHistoryLen");
         yield setInputState("fastModeInterval", "fastModeInterval", chrome.storage.local);
         yield setAlertState();
-        yield setSelectState("selectAudio", "audio");
+        yield setupSoundChoice();
         yield setSelectState("sort-studies", "sortStudies", () => showStudiesFromTop());
         const volume = document.getElementById("volume");
         if (volume) {

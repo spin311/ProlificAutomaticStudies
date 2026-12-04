@@ -230,8 +230,27 @@ async function handlePlaySound(audio: string | null = null, volume: number | nul
     await playAudio(audio!, volume);
 }
 
+// The user's own alert sound: chosen in the popup's tab view and kept in storage.local
+// as a data: URL. The choice ("custom") syncs, the file does not, so a device without
+// it plays the default alert instead.
+const DEFAULT_AUDIO = "alert1.mp3";
+const CUSTOM_AUDIO_VALUE = "custom";
+const CUSTOM_SOUND_KEY = "customSound";
+const CUSTOM_SOUND_DATA_URL_PATTERN = /^data:audio\/[\w.+-]+;base64,/;
+
+async function readCustomSoundDataUrl(): Promise<string | null> {
+    const result = await browser.storage.local.get(CUSTOM_SOUND_KEY);
+    const dataUrl: unknown = result[CUSTOM_SOUND_KEY]?.dataUrl;
+    return typeof dataUrl === "string" && CUSTOM_SOUND_DATA_URL_PATTERN.test(dataUrl) ? dataUrl : null;
+}
+
+async function getAlertSource(audio: string): Promise<string> {
+    if (audio !== CUSTOM_AUDIO_VALUE) return browser.runtime.getURL(`audio/${audio}`);
+    return await readCustomSoundDataUrl() ?? browser.runtime.getURL(`audio/${DEFAULT_AUDIO}`);
+}
+
 async function playAudio(audio: string, volume: number): Promise<void> {
-    const audioUrl = browser.runtime.getURL(`audio/${audio}`);
+    const audioUrl = await getAlertSource(audio);
     const audioElement = new Audio(audioUrl);
     audioElement.volume = volume;
     audioElement.preload = "auto";
@@ -243,7 +262,7 @@ async function playAudio(audio: string, volume: number): Promise<void> {
         console.error("Audio playback failed:", e);
         await browser.tabs.executeScript({
             code: `(function() {
-                const audio = new Audio("${audioUrl}");
+                const audio = new Audio(${JSON.stringify(audioUrl)});
                 audio.volume = ${volume};
                 audio.play();
             })();`

@@ -327,6 +327,25 @@ body:not(.is-tab) #studies {
     color: var(--muted);
 }
 
+/* The user's own sound: its file name, then a line saying whether a picked file was saved. */
+.custom-sound-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.custom-sound-status {
+    margin: 0 0 6px;
+    padding-left: 24px;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.custom-sound-status.is-error {
+    color: var(--danger);
+}
+
 .hint {
     font-size: 0.9rem;
 }

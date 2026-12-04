@@ -23,10 +23,13 @@ for (const build of BUILDS) {
         calls.sounds = [];
         // Firefox plays sounds from the background page with new Audio().
         class FakeAudio {
+            constructor(src) {
+                this.src = src;
+            }
             load() {}
             async play() {
                 if (audioFails) throw new Error("audio blocked");
-                calls.sounds.push({ volume: this.volume });
+                calls.sounds.push({ volume: this.volume, src: this.src });
             }
         }
         loadScripts([dist(build, "background.js")], { chrome, globals: { Audio: FakeAudio }, consoleOverride: quietConsole });
@@ -234,6 +237,77 @@ for (const build of BUILDS) {
 
             // Assert
             assert.equal(playedVolume(calls), 0);
+        });
+
+        describe("alert sound", () => {
+            const CUSTOM_SOUND = { name: "ding.mp3", dataUrl: "data:audio/mpeg;base64,SUQzBAAAAAAA" };
+
+            // What the alert was played from: Chrome sends it to its offscreen document,
+            // Firefox gives it to new Audio().
+            const playedSource = (calls) =>
+                calls.messages.find((m) => m.type === "play-sound" && m.target === "offscreen-doc")?.data.src ?? calls.sounds[0]?.src;
+
+            async function alertNewStudy(chrome) {
+                await chrome.runtime.onMessage.fire({ target: "background", type: "new-studies", data: [study] }, {});
+            }
+
+            test("plays the bundled sound the user chose", async () => {
+                // Arrange
+                const { chrome, calls } = loadBackground({ sync: { audio: "robot.wav" } });
+
+                // Act
+                await alertNewStudy(chrome);
+
+                // Assert
+                assert.match(playedSource(calls), /\/audio\/robot\.wav$/);
+            });
+
+            test("plays the user's own sound when Custom is chosen", async () => {
+                // Arrange
+                const { chrome, calls } = loadBackground({ sync: { audio: "custom" }, local: { customSound: CUSTOM_SOUND } });
+
+                // Act
+                await alertNewStudy(chrome);
+
+                // Assert
+                assert.equal(playedSource(calls), CUSTOM_SOUND.dataUrl);
+            });
+
+            test("plays Alert 1 on a device that does not have the custom sound", async () => {
+                // Arrange: the choice synced from another computer, the file did not
+                const { chrome, calls } = loadBackground({ sync: { audio: "custom" } });
+
+                // Act
+                await alertNewStudy(chrome);
+
+                // Assert
+                assert.match(playedSource(calls), /\/audio\/alert1\.mp3$/);
+            });
+
+            test("plays Alert 1 when the saved custom sound is not audio", async () => {
+                // Arrange
+                const { chrome, calls } = loadBackground({
+                    sync: { audio: "custom" },
+                    local: { customSound: { name: "page.html", dataUrl: "data:text/html;base64,PHA+" } },
+                });
+
+                // Act
+                await alertNewStudy(chrome);
+
+                // Assert
+                assert.match(playedSource(calls), /\/audio\/alert1\.mp3$/);
+            });
+
+            test("Test plays the custom sound too", async () => {
+                // Arrange
+                const { chrome, calls } = loadBackground({ sync: { audio: "custom" }, local: { customSound: CUSTOM_SOUND } });
+
+                // Act
+                await chrome.runtime.onMessage.fire({ target: "background", type: "play-sound" }, {});
+
+                // Assert
+                assert.equal(playedSource(calls), CUSTOM_SOUND.dataUrl);
+            });
         });
   });
 }

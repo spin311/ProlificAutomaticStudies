@@ -63,10 +63,17 @@
                     <option value="alert4.wav">Alert 4</option>
                     <option value="robot.wav">Robot</option>
                     <option value="loud.mp3">Loud</option>
+                    <option value="custom">Custom sound</option>
                 </select>
                 <input type="range" id="volume" name="volume" value="100" min="0" max="100" aria-label="Volume">
                 <button id="playAudio" class="btn btn-success">Test</button>
             </div>
+            <div class="row row-sub" id="customSoundRow" hidden>
+                <span id="customSoundName" class="custom-sound-name"></span>
+                <button id="chooseCustomSound" type="button" class="btn">Choose file</button>
+                <input type="file" id="customSoundFile" accept="audio/*" hidden>
+            </div>
+            <p id="customSoundStatus" class="custom-sound-status" role="status" hidden></p>
             <div class="row">
                 <label class="row-label" for="showNotification">Show a desktop notification</label>
                 <input class="switch" type="checkbox" id="showNotification" checked>

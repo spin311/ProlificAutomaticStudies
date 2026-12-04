@@ -94,11 +94,35 @@ const study = (id, title, researcher = "A lab", overrides = {}) => ({
     ...overrides,
 });
 
+// Reads a picked file the way FileReader.readAsDataURL does, a moment later.
+class FakeFileReader {
+    readAsDataURL(file) {
+        setImmediate(() => {
+            this.result = `data:${file.type};base64,SUQzBAAAAAAA`;
+            this.onload?.();
+        });
+    }
+}
+
+// An <audio> that loads a sound a moment after its src is set, or fails to.
+const makeFakeAudio = (canPlay) => class FakeAudio {
+    constructor() {
+        this.listeners = {};
+    }
+    addEventListener(type, listener) {
+        this.listeners[type] = listener;
+    }
+    set src(value) {
+        this.loadedSrc = value;
+        setImmediate(() => this.listeners[canPlay ? "loadedmetadata" : "error"]?.());
+    }
+};
+
 const BUILDS = ["chrome", "firefox"];
 
 for (const build of BUILDS) {
     describe(build, () => {
-        function openPopup({ local = {}, sync = {}, extensionId, search = "" } = {}) {
+        function openPopup({ local = {}, sync = {}, extensionId, search = "", canPlay = true } = {}) {
             const storage = createStorage({ local, sync });
             const { chrome, calls } = createChrome({ storage });
             if (extensionId) chrome.runtime.id = extensionId;
@@ -122,6 +146,14 @@ for (const build of BUILDS) {
                 "search-studies": Object.assign(new FakeElement("input"), { value: "" }),
                 "name-list": new FakeElement("div"),
                 "researcher-list": new FakeElement("div"),
+                selectAudio: Object.assign(new FakeElement("select"), { value: "alert1.mp3" }),
+                customSoundRow: Object.assign(new FakeElement("div"), { hidden: true }),
+                customSoundName: new FakeElement("span"),
+                chooseCustomSound: new FakeElement("button"),
+                customSoundFile: Object.assign(new FakeElement("input"), {
+                    files: [], value: "", clicks: 0, click() { this.clicks += 1; },
+                }),
+                customSoundStatus: Object.assign(new FakeElement("p"), { hidden: true }),
             };
             for (const tab of ["settings", "studies", "filters"]) {
                 elements[tab] = new FakeElement("section");
@@ -138,7 +170,8 @@ for (const build of BUILDS) {
                 getElementById: (id) => elements[id] ?? null,
             };
             const location = { search };
-            const popup = loadScripts([dist(build, "popup.js")], { chrome, globals: { document, location } });
+            const globals = { document, location, FileReader: FakeFileReader, Audio: makeFakeAudio(canPlay) };
+            const popup = loadScripts([dist(build, "popup.js")], { chrome, globals });
             elements.body = document.body;
             return { popup, elements, storage, calls };
         }
@@ -1102,6 +1135,151 @@ for (const build of BUILDS) {
                 autoAudio: true, showNotification: true, trackIds: true, focusProlific: false, openProlific: false, fastMode: false,
             });
             assert.match(html, /<option value="alert1\.mp3" selected>/);
+        });
+
+        describe("custom sound", () => {
+            const MEGABYTE = 1024 * 1024;
+            const audioFile = (overrides = {}) => ({ name: "ding.mp3", type: "audio/mpeg", size: 20 * 1024, ...overrides });
+
+            async function pickFile(elements, file) {
+                elements.customSoundFile.files = [file];
+                await elements.customSoundFile.listeners.change();
+            }
+
+            test("shows the file row only while Custom sound is chosen", async () => {
+                // Arrange
+                const { popup, elements, storage } = openPopup({ sync: { audio: "custom" } });
+                await popup.setupSoundChoice();
+                const shownWithCustom = !elements.customSoundRow.hidden;
+
+                // Act
+                elements.selectAudio.value = "alert2.mp3";
+                await elements.selectAudio.listeners.change();
+
+                // Assert
+                assert.equal(shownWithCustom, true);
+                assert.equal(elements.customSoundRow.hidden, true);
+                assert.equal(storage.sync.data.audio, "alert2.mp3");
+            });
+
+            test("names the saved sound, or says this device has none", async () => {
+                // Arrange
+                const withSound = openPopup({ sync: { audio: "custom" }, local: { customSound: { name: "ding.mp3", dataUrl: "data:audio/mpeg;base64,AA" } } });
+                const withoutSound = openPopup({ sync: { audio: "custom" } });
+
+                // Act
+                await withSound.popup.setupSoundChoice();
+                await withoutSound.popup.setupSoundChoice();
+
+                // Assert
+                assert.equal(withSound.elements.customSoundName.textContent, "ding.mp3");
+                assert.equal(withoutSound.elements.customSoundName.textContent, "No sound on this device yet");
+            });
+
+            test("Choose file opens the tab view on Settings, since a popup closes for a file dialog", async () => {
+                // Arrange
+                const { popup, elements, calls } = openPopup({ sync: { audio: "custom" } });
+                await popup.setupSoundChoice();
+
+                // Act
+                await elements.chooseCustomSound.listeners.click();
+
+                // Assert
+                assert.deepEqual(calls.createdTabs, [{ url: "chrome-extension://test-extension/popup/popup.html?view=tab&section=settings" }]);
+                assert.equal(elements.customSoundFile.clicks, 0);
+            });
+
+            test("Choose file opens the file dialog in the tab view", async () => {
+                // Arrange
+                const { popup, elements, calls } = openPopup({ sync: { audio: "custom" }, search: "?view=tab&section=settings" });
+                await popup.setupSoundChoice();
+
+                // Act
+                await elements.chooseCustomSound.listeners.click();
+
+                // Assert
+                assert.equal(elements.customSoundFile.clicks, 1);
+                assert.deepEqual(calls.createdTabs, []);
+            });
+
+            test("the tab view opens on the section it was asked for", async () => {
+                // Arrange
+                const { popup, elements } = openPopup({ search: "?view=tab&section=settings" });
+
+                // Act
+                await popup.setCurrentActiveTab();
+
+                // Assert
+                assert.equal(elements.settings.hidden, false);
+                assert.equal(elements.studies.hidden, true);
+            });
+
+            test("saves a picked audio file and makes it the alert", async () => {
+                // Arrange
+                const { popup, elements, storage } = openPopup({ sync: { audio: "custom" }, search: "?view=tab" });
+                await popup.setupSoundChoice();
+
+                // Act
+                await pickFile(elements, audioFile());
+
+                // Assert
+                assert.deepEqual({ ...storage.local.data.customSound }, { name: "ding.mp3", dataUrl: "data:audio/mpeg;base64,SUQzBAAAAAAA" });
+                assert.equal(storage.sync.data.audio, "custom");
+                assert.equal(elements.selectAudio.value, "custom");
+                assert.equal(elements.customSoundName.textContent, "ding.mp3");
+                assert.equal(elements.customSoundStatus.hidden, false);
+                assert.equal(elements.customSoundStatus.classList.contains("is-error"), false);
+            });
+
+            test("turns down a file that is not audio", async () => {
+                // Arrange
+                const { popup, elements, storage } = openPopup({ sync: { audio: "custom" }, search: "?view=tab" });
+                await popup.setupSoundChoice();
+
+                // Act
+                await pickFile(elements, audioFile({ name: "page.html", type: "text/html" }));
+
+                // Assert
+                assert.equal(storage.local.data.customSound, undefined);
+                assert.ok(elements.customSoundStatus.classList.contains("is-error"));
+                assert.match(elements.customSoundStatus.textContent, /audio file/);
+            });
+
+            test("turns down a file over 1 MB", async () => {
+                // Arrange
+                const { popup, elements, storage } = openPopup({ sync: { audio: "custom" }, search: "?view=tab" });
+                await popup.setupSoundChoice();
+
+                // Act
+                await pickFile(elements, audioFile({ size: MEGABYTE + 1 }));
+
+                // Assert
+                assert.equal(storage.local.data.customSound, undefined);
+                assert.ok(elements.customSoundStatus.classList.contains("is-error"));
+                assert.match(elements.customSoundStatus.textContent, /1 MB/);
+            });
+
+            test("turns down a file the browser can't play", async () => {
+                // Arrange
+                const { popup, elements, storage } = openPopup({ sync: { audio: "custom" }, search: "?view=tab", canPlay: false });
+                await popup.setupSoundChoice();
+
+                // Act
+                await pickFile(elements, audioFile({ name: "broken.mp3" }));
+
+                // Assert
+                assert.equal(storage.local.data.customSound, undefined);
+                assert.ok(elements.customSoundStatus.classList.contains("is-error"));
+            });
+
+            test("the popup offers Custom sound in the sound list", () => {
+                // Arrange
+                const html = fs.readFileSync(path.join(__dirname, "..", build, "prod", "popup", "popup.html"), "utf8");
+
+                // Act + Assert
+                assert.match(html, /<option value="custom">Custom sound<\/option>/);
+                assert.match(html, /<input type="file" id="customSoundFile" accept="audio\/\*" hidden>/);
+            });
         });
 
         describe("review prompt", () => {
