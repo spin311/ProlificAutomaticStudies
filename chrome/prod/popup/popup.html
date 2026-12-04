@@ -16,7 +16,7 @@
     <a href="https://svitspindler.com/donate?src=ProlificAutomaticStudies-popup"
        id="sponsorButton" class="normal-link sponsor-button" target="_blank" rel="noopener noreferrer"
        title="Donate once or monthly. From $5 a month, your name goes in the README.">
-        <span class="sponsor-heart" aria-hidden="true">&hearts;</span> Donate
+        <span class="icon icon-heart sponsor-heart" aria-hidden="true"></span> Donate
     </a>
 </header>
 
@@ -31,20 +31,19 @@
 </section>
 
 <section id="sponsorPrompt" class="review-card sponsor-card" aria-labelledby="sponsorPromptTitle" hidden>
-    <span class="prompt-badge" aria-hidden="true">&hearts;</span>
     <h2 id="sponsorPromptTitle">It has alerted you to <strong id="sponsorPromptCount" class="prompt-count">0</strong> studies</h2>
     <p>Free and built in my spare time. Donations keep it working when Prolific changes.</p>
     <div class="review-actions">
-        <button id="sponsorStart" type="button" class="btn btn-sponsor"><span aria-hidden="true">&hearts;</span> Donate from $2</button>
+        <button id="sponsorStart" type="button" class="btn btn-sponsor"><span class="icon icon-heart" aria-hidden="true"></span> Donate from $2</button>
         <button id="sponsorDismiss" type="button" class="btn btn-quiet review-dismiss">Not now</button>
     </div>
 </section>
 
 <nav class="tabs" aria-label="Sections">
     <ul>
-        <li id="settings-tab"><img src="/svgs/gear.svg" alt=""><span>Settings</span></li>
-        <li id="studies-tab"><img src="/svgs/study.svg" alt=""><span>Studies</span></li>
-        <li id="filters-tab"><img src="/svgs/filter.svg" alt=""><span>Filters</span></li>
+        <li id="settings-tab">Settings</li>
+        <li id="studies-tab">Studies</li>
+        <li id="filters-tab">Filters</li>
     </ul>
 </nav>
 
@@ -88,7 +87,7 @@
                 <span class="row-label">
                     <label for="fastMode" id="fastMode-label">Fast mode</label>
                     <span class="tooltip-icon tooltip-warning" tabindex="0" role="img" aria-label="Unofficial, use at your own risk"
-                          data-tooltip="Only use if normal detection doesn't work. Calls Prolific's API. Use at your own risk.">!</span>
+                          data-tooltip="Only use if normal detection doesn't work. Calls Prolific's API. Use at your own risk."><span class="icon icon-warning" aria-hidden="true"></span></span>
                 </span>
                 <input class="switch" type="checkbox" id="fastMode">
             </div>
@@ -101,7 +100,7 @@
                 <span class="row-label">
                     <label for="trackIds" id="trackIdsLabel">Notify once per study</label>
                     <span class="tooltip-icon" tabindex="0" role="img" aria-label="More information"
-                          data-tooltip="Don't notify again for a study you were already told about.">i</span>
+                          data-tooltip="Don't notify again for a study you were already told about."><span class="icon icon-info" aria-hidden="true"></span></span>
                 </span>
                 <input class="switch" type="checkbox" id="trackIds" checked>
             </div>
@@ -118,7 +117,7 @@
                 <span class="row-label">
                     Detect studies from
                     <span class="tooltip-icon" tabindex="0" role="img" aria-label="More information"
-                          data-tooltip="Page: full details and filters. Tab title: count only; use if Page stops working.">i</span>
+                          data-tooltip="Page: full details and filters. Tab title: count only; use if Page stops working."><span class="icon icon-info" aria-hidden="true"></span></span>
                 </span>
                 <div class="alerts" role="group" aria-label="Detect studies from">
                     <ul>
@@ -129,7 +128,7 @@
             </div>
             <div class="row">
                 <label class="row-label" for="resetValues">Reset everything <span class="hint">(double-click)</span></label>
-                <button id="resetValues" class="btn reset-btn" title="Double-click to reset"><img src="/svgs/reset.svg" alt="Reset"></button>
+                <button id="resetValues" class="btn reset-btn" title="Double-click to reset"><span class="icon icon-reset" aria-hidden="true"></span></button>
             </div>
         </details>
     </section>
@@ -137,9 +136,7 @@
     <section id="studies">
         <div class="toolbar">
             <span class="search-container">
-                <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/>
-                </svg>
+                <span class="icon icon-search search-icon" aria-hidden="true"></span>
                 <input type="text" placeholder="Search" id="search-studies" class="input-search" aria-label="Search studies">
             </span>
             <select name="sortStudies" id="sort-studies" class="form-select" aria-label="Sort studies">
@@ -154,22 +151,17 @@
             </select>
             <div class="view-switch layout-switch" role="group" aria-label="Layout">
                 <button type="button" id="layout-list" class="view-btn layout-btn" aria-pressed="true" aria-label="List" title="List">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-                    </svg>
+                    <span class="icon icon-list" aria-hidden="true"></span>
                 </button>
                 <button type="button" id="layout-cards" class="view-btn layout-btn" aria-pressed="false" aria-label="Cards" title="Cards">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                        <rect x="4" y="4" width="16" height="7" rx="1.5" stroke-width="2"/>
-                        <rect x="4" y="13" width="16" height="7" rx="1.5" stroke-width="2"/>
-                    </svg>
+                    <span class="icon icon-cards" aria-hidden="true"></span>
                 </button>
             </div>
         </div>
         <div class="studies-bar">
             <div class="view-switch" role="group" aria-label="Show">
                 <button type="button" id="view-all" class="view-btn" aria-pressed="true">All</button>
-                <button type="button" id="view-saved" class="view-btn" aria-pressed="false">&starf; Saved <span id="saved-count" class="saved-count">0</span></button>
+                <button type="button" id="view-saved" class="view-btn" aria-pressed="false">Saved <span id="saved-count" class="saved-count">0</span></button>
             </div>
             <button id="openInTab" type="button" class="btn btn-quiet" title="Open the list in a tab that stays open">Open in tab</button>
             <button id="downloadCSV" type="button" class="btn btn-quiet" title="Download CSV" aria-label="Download CSV">CSV</button>
@@ -218,7 +210,7 @@
        title="A free extension that claims free games for you">
         <img src="/imgs/free-games.png" alt="" class="promo-icon">
         <span class="promo-text"><strong>Free Game Claimer</strong> Epic, Steam, GOG &amp; Prime</span>
-        <span class="promo-arrow" aria-hidden="true">&#8599;</span>
+        <span class="icon icon-external promo-arrow" aria-hidden="true"></span>
     </a>
 </nav>
 
