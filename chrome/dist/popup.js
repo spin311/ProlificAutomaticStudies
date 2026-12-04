@@ -253,7 +253,7 @@ function showCustomSoundName() {
             return;
         const result = yield chrome.storage.local.get(CUSTOM_SOUND);
         const name = (_a = result[CUSTOM_SOUND]) === null || _a === void 0 ? void 0 : _a.name;
-        nameElement.textContent = typeof name === "string" ? name : "No file on this device: Alert 1 plays";
+        nameElement.textContent = typeof name === "string" ? name : "No file yet: Alert 1 plays";
     });
 }
 // The type the sound is stored and played as, without parameters

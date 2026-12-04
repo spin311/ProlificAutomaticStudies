@@ -335,6 +335,12 @@ body:not(.is-tab) #studies {
     text-overflow: ellipsis;
 }
 
+.btn-quiet.custom-sound-choose {
+    flex: none;
+    width: auto;
+    margin: 0;
+}
+
 .custom-sound-status {
     margin: 0 0 6px;
     padding-left: 24px;

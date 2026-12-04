@@ -257,7 +257,7 @@ async function showCustomSoundName(): Promise<void> {
     if (!nameElement) return;
     const result = await chrome.storage.local.get(CUSTOM_SOUND);
     const name: unknown = result[CUSTOM_SOUND]?.name;
-    nameElement.textContent = typeof name === "string" ? name : "No file on this device: Alert 1 plays";
+    nameElement.textContent = typeof name === "string" ? name : "No file yet: Alert 1 plays";
 }
 
 // The type the sound is stored and played as, without parameters

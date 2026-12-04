@@ -1173,7 +1173,7 @@ for (const build of BUILDS) {
 
                 // Assert
                 assert.equal(withSound.elements.customSoundName.textContent, "ding.mp3");
-                assert.equal(withoutSound.elements.customSoundName.textContent, "No file on this device: Alert 1 plays");
+                assert.equal(withoutSound.elements.customSoundName.textContent, "No file yet: Alert 1 plays");
             });
 
             test("Choose file opens the tab view on Settings, since a popup closes for a file dialog", async () => {
