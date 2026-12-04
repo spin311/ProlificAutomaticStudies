@@ -158,10 +158,51 @@ function handleBridgeProjectStudiesRequest(): void {
     window.dispatchEvent(new CustomEvent(BRIDGE_PROJECT_STUDIES_RESULT_EVENT, { detail: JSON.stringify(studies) }));
 }
 
+// ---------- Taken studies ----------
+// Studies the user has reserved, started or submitted on Prolific itself, so the
+// popup can dim them even when they were not opened from it. Read from the page's
+// own stores, which Prolific fills as the user goes; nothing is fetched.
+
+const BRIDGE_TAKEN_STUDIES_REQUEST_EVENT = "psn:taken-studies-request";
+const BRIDGE_TAKEN_STUDIES_RESULT_EVENT = "psn:taken-studies-result";
+const BRIDGE_AUTH_STORE_ID = "auth";
+const BRIDGE_SUBMISSIONS_STORE_ID = "participant/submissions";
+
+type BridgeSubmission = { study?: { id?: unknown } };
+type BridgeUser = { active_ongoing_study_ids?: ArrayLike<unknown> };
+
+function readBridgeTakenStudyIds(): string[] {
+    const stores = getProlificGlobals()?.$pinia?._s;
+    const auth = stores?.get(BRIDGE_AUTH_STORE_ID);
+    const submissions = stores?.get(BRIDGE_SUBMISSIONS_STORE_ID);
+    // activeStudyId: the study reserved or in progress. The Submissions page fills
+    // `all`; `submission` is the one being taken or just finished.
+    const ids: unknown[] = [auth?.activeStudyId];
+    const ongoing = (auth?.currentUser as BridgeUser | undefined)?.active_ongoing_study_ids;
+    const loaded = submissions?.all as ArrayLike<BridgeSubmission> | undefined;
+    // Plain indexed reads work the same on Vue's proxies and on Firefox's wrappers.
+    for (let i = 0; i < (ongoing?.length ?? 0); i++) ids.push(ongoing![i]);
+    ids.push((submissions?.submission as BridgeSubmission | undefined)?.study?.id);
+    for (let i = 0; i < (loaded?.length ?? 0); i++) ids.push(loaded![i]?.study?.id);
+    return ids.filter((id): id is string => typeof id === "string");
+}
+
+// Answers synchronously, like the project studies request.
+function handleBridgeTakenStudiesRequest(): void {
+    let ids: string[] = [];
+    try {
+        ids = readBridgeTakenStudyIds();
+    } catch {
+        ids = [];
+    }
+    window.dispatchEvent(new CustomEvent(BRIDGE_TAKEN_STUDIES_RESULT_EVENT, { detail: JSON.stringify(ids) }));
+}
+
 // A second copy of the bridge would answer every request twice.
 const bridgeWindow = window as unknown as { __prolificStudiesNotifierBridge?: boolean };
 if (!bridgeWindow.__prolificStudiesNotifierBridge) {
     bridgeWindow.__prolificStudiesNotifierBridge = true;
     window.addEventListener(BRIDGE_REQUEST_EVENT, handleBridgeRequest);
     window.addEventListener(BRIDGE_PROJECT_STUDIES_REQUEST_EVENT, handleBridgeProjectStudiesRequest);
+    window.addEventListener(BRIDGE_TAKEN_STUDIES_REQUEST_EVENT, handleBridgeTakenStudiesRequest);
 }

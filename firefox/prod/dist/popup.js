@@ -118,6 +118,8 @@ const OPENED_STUDY_IDS = "openedStudyIds";
 const OPENED_STUDY_IDS_LIMIT = 1000;
 const MIDDLE_BUTTON = 1;
 let openedStudyIds = [];
+// Studies reserved, started or submitted on Prolific itself; takenStudies.js keeps them.
+const TAKEN_STUDY_IDS = "takenStudyIds";
 function addOpenedStudyId(ids, id) {
     return [...ids.filter((openedId) => openedId !== id), id].slice(-OPENED_STUDY_IDS_LIMIT);
 }
@@ -203,7 +205,178 @@ function setupTabView() {
     }
     openInTab === null || openInTab === void 0 ? void 0 : openInTab.addEventListener("click", () => browser.tabs.create({ url: browser.runtime.getURL(TAB_VIEW_URL) }));
 }
-const STUDY_LIST_KEYS = ["currentStudies", BOOKMARKED_STUDIES, OPENED_STUDY_IDS];
+// ---------- Sound choice and the user's own sound ----------
+// The user's own alert sound is kept in storage.local as a data: URL: storage.sync
+// allows only 8 KB per item. Only the choice ("custom") syncs, and background.ts
+// plays Alert 1 on a device without the file. Files are picked in the tab view,
+// because Firefox closes a popup as soon as a file dialog opens.
+const CUSTOM_AUDIO = "custom";
+const CUSTOM_SOUND = "customSound";
+// Seconds of sound, and small enough for storage.local's 5 MB on Chrome 111-113.
+const CUSTOM_SOUND_MAX_BYTES = 1024 * 1024;
+const CUSTOM_SOUND_CHECK_TIMEOUT_MS = 5 * 1000;
+const SETTINGS_TAB_VIEW_URL = `${TAB_VIEW_URL}&section=settings`;
+// Some systems give no type, or a video/ one, for these; the file name decides then.
+const AUDIO_TYPES_BY_EXTENSION = {
+    mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg",
+    m4a: "audio/mp4", aac: "audio/aac", flac: "audio/flac", weba: "audio/webm",
+};
+const BASE64_MARKER = ";base64,";
+function getAudioSelect() {
+    return document.getElementById("selectAudio");
+}
+function showCustomSoundRow() {
+    var _a;
+    const row = document.getElementById("customSoundRow");
+    if (row)
+        row.hidden = ((_a = getAudioSelect()) === null || _a === void 0 ? void 0 : _a.value) !== CUSTOM_AUDIO;
+}
+function setCustomSoundStatus(message, isError) {
+    const status = document.getElementById("customSoundStatus");
+    if (!status)
+        return;
+    status.textContent = message;
+    status.hidden = false;
+    if (isError)
+        status.classList.add("is-error");
+    else
+        status.classList.remove("is-error");
+}
+function showCustomSoundName() {
+    return __awaiter(this, void 0, void 0, function* () {
+        var _a;
+        const nameElement = document.getElementById("customSoundName");
+        if (!nameElement)
+            return;
+        const result = yield browser.storage.local.get(CUSTOM_SOUND);
+        const name = (_a = result[CUSTOM_SOUND]) === null || _a === void 0 ? void 0 : _a.name;
+        nameElement.textContent = typeof name === "string" ? name : "No file yet: Alert 1 plays";
+    });
+}
+// The type the sound is stored and played as, without parameters
+// ("audio/ogg; codecs=opus" is stored as "audio/ogg"), or null if it is not audio.
+function getAudioType(file) {
+    var _a;
+    const type = file.type.split(";")[0].trim().toLowerCase();
+    if (type.startsWith("audio/"))
+        return type;
+    const extension = file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "";
+    return (_a = AUDIO_TYPES_BY_EXTENSION[extension]) !== null && _a !== void 0 ? _a : null;
+}
+function getCustomSoundProblem(file, audioType) {
+    if (!audioType)
+        return "That is not an audio file. Choose an mp3, wav or ogg file.";
+    if (file.size > CUSTOM_SOUND_MAX_BYTES) {
+        const megabytes = (file.size / CUSTOM_SOUND_MAX_BYTES).toFixed(1);
+        return `That file is ${megabytes} MB. Choose one under 1 MB: a few seconds of sound is enough.`;
+    }
+    return null;
+}
+function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === "string"
+            ? resolve(reader.result)
+            : reject(new Error("The file could not be read"));
+        reader.onerror = () => { var _a; return reject((_a = reader.error) !== null && _a !== void 0 ? _a : new Error("The file could not be read")); };
+        reader.readAsDataURL(file);
+    });
+}
+// Puts the stored type on the file's data: URL, in the form background.ts plays.
+function toAudioDataUrl(dataUrl, audioType) {
+    const markerIndex = dataUrl.indexOf(BASE64_MARKER);
+    if (markerIndex === -1)
+        throw new Error("The file was not read as base64");
+    return `data:${audioType}${BASE64_MARKER}${dataUrl.slice(markerIndex + BASE64_MARKER.length)}`;
+}
+// Loads the sound the way an alert will, so a file this browser can't play is turned
+// down now instead of failing silently at the next study.
+function canPlaySound(src) {
+    return new Promise((resolve) => {
+        const audio = new Audio();
+        const finish = (isPlayable) => {
+            clearTimeout(timer);
+            resolve(isPlayable);
+        };
+        const timer = setTimeout(() => finish(false), CUSTOM_SOUND_CHECK_TIMEOUT_MS);
+        audio.addEventListener("loadedmetadata", () => finish(true));
+        audio.addEventListener("error", () => finish(false));
+        audio.preload = "metadata";
+        audio.src = src;
+    });
+}
+function saveCustomSound(file) {
+    return __awaiter(this, void 0, void 0, function* () {
+        const audioType = getAudioType(file);
+        const problem = getCustomSoundProblem(file, audioType);
+        if (problem !== null || audioType === null)
+            return setCustomSoundStatus(problem !== null && problem !== void 0 ? problem : "", true);
+        let dataUrl;
+        try {
+            dataUrl = toAudioDataUrl(yield readFileAsDataUrl(file), audioType);
+        }
+        catch (error) {
+            console.error("Prolific Studies Notifier: could not read the custom sound", error);
+            return setCustomSoundStatus("That file could not be read. Try another one.", true);
+        }
+        if (!(yield canPlaySound(dataUrl))) {
+            return setCustomSoundStatus("This browser can't play that file. Try an mp3 or wav file.", true);
+        }
+        try {
+            yield browser.storage.local.set({ [CUSTOM_SOUND]: { name: file.name, dataUrl } });
+        }
+        catch (error) {
+            console.error("Prolific Studies Notifier: could not save the custom sound", error);
+            return setCustomSoundStatus("That file could not be saved. Try a smaller one.", true);
+        }
+        try {
+            yield browser.storage.sync.set({ audio: CUSTOM_AUDIO });
+        }
+        catch (error) {
+            console.error("Prolific Studies Notifier: could not choose the custom sound", error);
+            return setCustomSoundStatus("The file was saved, but Custom sound could not be chosen. Choose it in the list.", true);
+        }
+        const select = getAudioSelect();
+        if (select)
+            select.value = CUSTOM_AUDIO;
+        showCustomSoundRow();
+        yield showCustomSoundName();
+        setCustomSoundStatus("Saved. Test plays it.", false);
+    });
+}
+function setupSoundChoice() {
+    return __awaiter(this, void 0, void 0, function* () {
+        yield setSelectState("selectAudio", "audio", showCustomSoundRow);
+        showCustomSoundRow();
+        yield showCustomSoundName();
+        const chooseButton = document.getElementById("chooseCustomSound");
+        const fileInput = document.getElementById("customSoundFile");
+        if (!chooseButton || !fileInput)
+            return;
+        chooseButton.addEventListener("click", () => __awaiter(this, void 0, void 0, function* () {
+            if (isTabView())
+                return fileInput.click();
+            yield browser.tabs.create({ url: browser.runtime.getURL(SETTINGS_TAB_VIEW_URL) });
+        }));
+        fileInput.addEventListener("change", () => __awaiter(this, void 0, void 0, function* () {
+            var _a;
+            const file = (_a = fileInput.files) === null || _a === void 0 ? void 0 : _a[0];
+            // Lets the same file be picked again after it was turned down.
+            fileInput.value = "";
+            if (!file)
+                return;
+            // One file at a time, so a slow file can't overwrite one picked after it.
+            chooseButton.disabled = true;
+            try {
+                yield saveCustomSound(file);
+            }
+            finally {
+                chooseButton.disabled = false;
+            }
+        }));
+    });
+}
+const STUDY_LIST_KEYS = ["currentStudies", BOOKMARKED_STUDIES, OPENED_STUDY_IDS, TAKEN_STUDY_IDS];
 function isStudiesSectionShown() {
     const studies = document.getElementById("studies");
     return studies !== null && !studies.hidden;
@@ -485,10 +658,13 @@ function setTabState(elementId, storageValue) {
 const POPUP_TABS = ["settings", "studies", "filters"];
 function setCurrentActiveTab() {
     return __awaiter(this, void 0, void 0, function* () {
+        var _a, _b;
         const result = yield browser.storage.sync.get("activeTab");
         const savedTab = result["activeTab"];
         if (isTabView()) {
-            yield changeTab("studies");
+            // Settings when opened to pick a sound file; otherwise the list it is opened for.
+            const section = new URLSearchParams((_b = (_a = globalThis.location) === null || _a === void 0 ? void 0 : _a.search) !== null && _b !== void 0 ? _b : "").get("section");
+            yield changeTab(section !== null && POPUP_TABS.includes(section) ? section : "studies");
             return;
         }
         // A missing or unknown tab would hide every section, leaving only the tab bar.
@@ -497,7 +673,7 @@ function setCurrentActiveTab() {
 }
 function populateStudies() {
     return __awaiter(this, arguments, void 0, function* (search = '', sort = "") {
-        var _a, _b, _c;
+        var _a, _b, _c, _d;
         if (!search) {
             const searchInput = document.getElementById("search-studies");
             search = searchInput.value;
@@ -507,7 +683,7 @@ function populateStudies() {
             sort = result["sortStudies"];
         }
         const studiesContainer = getStudiesContainer();
-        const result = yield browser.storage.local.get(["currentStudies", OPENED_STUDY_IDS, BOOKMARKED_STUDIES, STUDIES_VIEW, STUDIES_LAYOUT]);
+        const result = yield browser.storage.local.get(["currentStudies", OPENED_STUDY_IDS, TAKEN_STUDY_IDS, BOOKMARKED_STUDIES, STUDIES_VIEW, STUDIES_LAYOUT]);
         const bookmarks = (_a = result[BOOKMARKED_STUDIES]) !== null && _a !== void 0 ? _a : [];
         const view = result[STUDIES_VIEW] === "saved" ? "saved" : "all";
         const layout = result[STUDIES_LAYOUT] === "cards" ? "cards" : "list";
@@ -560,9 +736,11 @@ function populateStudies() {
             }
         });
         const bookmarkedIds = new Set(bookmarks.map((saved) => saved.id));
+        const takenIds = new Set((_d = result[TAKEN_STUDY_IDS]) !== null && _d !== void 0 ? _d : []);
         const createItem = layout === "cards" ? createStudyCard : createStudyRow;
         const rows = currentStudies.map((study) => createItem(study, {
             isOpened: study.id !== null && openedStudyIds.includes(study.id),
+            isTaken: study.id !== null && takenIds.has(study.id),
             isSaved: bookmarkedIds.has(study.id),
             onToggleSaved: () => toggleStudyBookmark(study),
             // In Saved, the star is the way to remove a study.
@@ -825,7 +1003,7 @@ function renderPopup() {
         yield setInputState("studyHistoryLen", "studyHistoryLen");
         yield setInputState("fastModeInterval", "fastModeInterval", browser.storage.local);
         yield setAlertState();
-        yield setSelectState("selectAudio", "audio");
+        yield setupSoundChoice();
         yield setSelectState("sort-studies", "sortStudies", () => showStudiesFromTop());
         const volume = document.getElementById("volume");
         if (volume) {
@@ -905,7 +1083,8 @@ function createDeleteButton(study, onDelete, isLabelled) {
 function createStudyShell(study, options, layoutClass) {
     var _a;
     const item = document.createElement("div");
-    item.className = ["study-card", layoutClass, options.isOpened ? "is-opened" : ""].filter(Boolean).join(" ");
+    item.className = ["study-card", layoutClass, options.isOpened ? "is-opened" : "", options.isTaken ? "is-taken" : ""]
+        .filter(Boolean).join(" ");
     item.setAttribute("data-study-id", (_a = study.id) !== null && _a !== void 0 ? _a : "");
     return item;
 }
@@ -938,16 +1117,22 @@ function createStudyActions(study, item, options, isLabelled) {
         actions.append(createDeleteButton(study, options.onDelete, isLabelled));
     return actions;
 }
-// The researcher and when the study was found, on one line.
-function createStudySub(study) {
+// The researcher and when the study was found, on one line, after "Taken" if the
+// user has already reserved, started or submitted it on Prolific.
+function createStudySub(study, isTaken) {
     const sub = document.createElement("div");
     sub.className = "study-sub";
+    if (isTaken) {
+        const taken = createTextElement("span", "study-taken", "Taken");
+        taken.title = "You reserved, started or submitted this study on Prolific";
+        sub.append(taken);
+    }
     sub.append(createTextElement("span", "study-researcher", study.researcher || "Unknown"), createTextElement("span", "study-created-at", study.createdAt ? formatDate(study.createdAt) : ""));
     return sub;
 }
 function createStudyRow(study, options) {
     const row = createStudyShell(study, options, "is-compact");
-    row.append(createTitleLink(study, row), createTextElement("div", "study-meta", getStudyMeta(study)), createStudySub(study), createStudyActions(study, row, options, false));
+    row.append(createTitleLink(study, row), createTextElement("div", "study-meta", getStudyMeta(study)), createStudySub(study, options.isTaken), createStudyActions(study, row, options, false));
     return row;
 }
 function createLabeledText(className, label, value) {
@@ -961,7 +1146,7 @@ function createLabeledText(className, label, value) {
 function createStudyCard(study, options) {
     const card = createStudyShell(study, options, "is-detailed");
     const details = [
-        createStudySub(study),
+        createStudySub(study, options.isTaken),
         createLabeledText("study-reward", "Pay:", study.reward || "N/A"),
         createTextElement("div", "study-reward-hour", study.rewardPerHour ? `${study.rewardPerHour}/hr` : ""),
         createLabeledText("study-time", "Time:", study.time || "N/A"),

@@ -332,11 +332,30 @@ async function initialize() {
     }
 }
 
-async function playAudio(audio: string | null = 'alert1.mp3', volume: number | null): Promise<void> {
+// The user's own alert sound: chosen in the popup's tab view and kept in storage.local
+// as a data: URL. The choice ("custom") syncs, the file does not, so a device without
+// it plays the default alert instead.
+const DEFAULT_AUDIO = "alert1.mp3";
+const CUSTOM_AUDIO_VALUE = "custom";
+const CUSTOM_SOUND_KEY = "customSound";
+const CUSTOM_SOUND_DATA_URL_PATTERN = /^data:audio\/[\w.+-]+;base64,/;
 
+async function readCustomSoundDataUrl(): Promise<string | null> {
+    const result = await chrome.storage.local.get(CUSTOM_SOUND_KEY);
+    const dataUrl: unknown = result[CUSTOM_SOUND_KEY]?.dataUrl;
+    return typeof dataUrl === "string" && CUSTOM_SOUND_DATA_URL_PATTERN.test(dataUrl) ? dataUrl : null;
+}
+
+async function getAlertSource(audio: string): Promise<string> {
+    if (audio !== CUSTOM_AUDIO_VALUE) return `/audio/${audio}`;
+    return await readCustomSoundDataUrl() ?? `/audio/${DEFAULT_AUDIO}`;
+}
+
+async function playAudio(audio: string | null = DEFAULT_AUDIO, volume: number | null): Promise<void> {
+    const src = await getAlertSource(audio ?? DEFAULT_AUDIO);
     await setupOffscreenDocument('audio/audio.html');
     const req = {
-        audio: audio,
+        src: src,
         volume: volume
     };
     await chrome.runtime.sendMessage({

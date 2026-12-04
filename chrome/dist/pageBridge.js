@@ -135,10 +135,48 @@ function handleBridgeProjectStudiesRequest() {
     }
     window.dispatchEvent(new CustomEvent(BRIDGE_PROJECT_STUDIES_RESULT_EVENT, { detail: JSON.stringify(studies) }));
 }
+// ---------- Taken studies ----------
+// Studies the user has reserved, started or submitted on Prolific itself, so the
+// popup can dim them even when they were not opened from it. Read from the page's
+// own stores, which Prolific fills as the user goes; nothing is fetched.
+const BRIDGE_TAKEN_STUDIES_REQUEST_EVENT = "psn:taken-studies-request";
+const BRIDGE_TAKEN_STUDIES_RESULT_EVENT = "psn:taken-studies-result";
+const BRIDGE_AUTH_STORE_ID = "auth";
+const BRIDGE_SUBMISSIONS_STORE_ID = "participant/submissions";
+function readBridgeTakenStudyIds() {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j;
+    const stores = (_b = (_a = getProlificGlobals()) === null || _a === void 0 ? void 0 : _a.$pinia) === null || _b === void 0 ? void 0 : _b._s;
+    const auth = stores === null || stores === void 0 ? void 0 : stores.get(BRIDGE_AUTH_STORE_ID);
+    const submissions = stores === null || stores === void 0 ? void 0 : stores.get(BRIDGE_SUBMISSIONS_STORE_ID);
+    // activeStudyId: the study reserved or in progress. The Submissions page fills
+    // `all`; `submission` is the one being taken or just finished.
+    const ids = [auth === null || auth === void 0 ? void 0 : auth.activeStudyId];
+    const ongoing = (_c = auth === null || auth === void 0 ? void 0 : auth.currentUser) === null || _c === void 0 ? void 0 : _c.active_ongoing_study_ids;
+    const loaded = submissions === null || submissions === void 0 ? void 0 : submissions.all;
+    // Plain indexed reads work the same on Vue's proxies and on Firefox's wrappers.
+    for (let i = 0; i < ((_d = ongoing === null || ongoing === void 0 ? void 0 : ongoing.length) !== null && _d !== void 0 ? _d : 0); i++)
+        ids.push(ongoing[i]);
+    ids.push((_f = (_e = submissions === null || submissions === void 0 ? void 0 : submissions.submission) === null || _e === void 0 ? void 0 : _e.study) === null || _f === void 0 ? void 0 : _f.id);
+    for (let i = 0; i < ((_g = loaded === null || loaded === void 0 ? void 0 : loaded.length) !== null && _g !== void 0 ? _g : 0); i++)
+        ids.push((_j = (_h = loaded[i]) === null || _h === void 0 ? void 0 : _h.study) === null || _j === void 0 ? void 0 : _j.id);
+    return ids.filter((id) => typeof id === "string");
+}
+// Answers synchronously, like the project studies request.
+function handleBridgeTakenStudiesRequest() {
+    let ids = [];
+    try {
+        ids = readBridgeTakenStudyIds();
+    }
+    catch (_a) {
+        ids = [];
+    }
+    window.dispatchEvent(new CustomEvent(BRIDGE_TAKEN_STUDIES_RESULT_EVENT, { detail: JSON.stringify(ids) }));
+}
 // A second copy of the bridge would answer every request twice.
 const bridgeWindow = window;
 if (!bridgeWindow.__prolificStudiesNotifierBridge) {
     bridgeWindow.__prolificStudiesNotifierBridge = true;
     window.addEventListener(BRIDGE_REQUEST_EVENT, handleBridgeRequest);
     window.addEventListener(BRIDGE_PROJECT_STUDIES_REQUEST_EVENT, handleBridgeProjectStudiesRequest);
+    window.addEventListener(BRIDGE_TAKEN_STUDIES_REQUEST_EVENT, handleBridgeTakenStudiesRequest);
 }
