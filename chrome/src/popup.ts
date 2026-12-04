@@ -120,6 +120,8 @@ const OPENED_STUDY_IDS = "openedStudyIds";
 const OPENED_STUDY_IDS_LIMIT = 1000;
 const MIDDLE_BUTTON = 1;
 let openedStudyIds: string[] = [];
+// Studies reserved, started or submitted on Prolific itself; takenStudies.js keeps them.
+const TAKEN_STUDY_IDS = "takenStudyIds";
 
 function addOpenedStudyId(ids: string[], id: string): string[] {
     return [...ids.filter((openedId) => openedId !== id), id].slice(-OPENED_STUDY_IDS_LIMIT);
@@ -214,7 +216,7 @@ function setupTabView(): void {
     openInTab?.addEventListener("click", () => chrome.tabs.create({url: chrome.runtime.getURL(TAB_VIEW_URL)}));
 }
 
-const STUDY_LIST_KEYS = ["currentStudies", BOOKMARKED_STUDIES, OPENED_STUDY_IDS];
+const STUDY_LIST_KEYS = ["currentStudies", BOOKMARKED_STUDIES, OPENED_STUDY_IDS, TAKEN_STUDY_IDS];
 
 function isStudiesSectionShown(): boolean {
     const studies = document.getElementById("studies");
@@ -529,7 +531,7 @@ async function populateStudies(search: string = '', sort: string = "") {
         sort = result["sortStudies"];
     }
     const studiesContainer = getStudiesContainer();
-    const result = await chrome.storage.local.get(["currentStudies", OPENED_STUDY_IDS, BOOKMARKED_STUDIES, STUDIES_VIEW, STUDIES_LAYOUT]);
+    const result = await chrome.storage.local.get(["currentStudies", OPENED_STUDY_IDS, TAKEN_STUDY_IDS, BOOKMARKED_STUDIES, STUDIES_VIEW, STUDIES_LAYOUT]);
     const bookmarks: Study[] = result[BOOKMARKED_STUDIES] ?? [];
     const view: StudiesView = result[STUDIES_VIEW] === "saved" ? "saved" : "all";
     const layout: StudiesLayout = result[STUDIES_LAYOUT] === "cards" ? "cards" : "list";
@@ -585,9 +587,11 @@ async function populateStudies(search: string = '', sort: string = "") {
     });
 
     const bookmarkedIds = new Set(bookmarks.map((saved) => saved.id));
+    const takenIds = new Set<string | null>(result[TAKEN_STUDY_IDS] ?? []);
     const createItem = layout === "cards" ? createStudyCard : createStudyRow;
     const rows = currentStudies.map((study) => createItem(study, {
         isOpened: study.id !== null && openedStudyIds.includes(study.id),
+        isTaken: study.id !== null && takenIds.has(study.id),
         isSaved: bookmarkedIds.has(study.id),
         onToggleSaved: () => toggleStudyBookmark(study),
         // In Saved, the star is the way to remove a study.
@@ -891,6 +895,7 @@ function watchStudyOpened(link: HTMLAnchorElement, study: Study, row: HTMLElemen
 
 type StudyCardOptions = {
     isOpened: boolean;
+    isTaken: boolean;
     isSaved: boolean;
     onToggleSaved: () => void;
     onDelete: (() => void) | null;
@@ -925,7 +930,8 @@ function createDeleteButton(study: Study, onDelete: () => void, isLabelled: bool
 
 function createStudyShell(study: Study, options: StudyCardOptions, layoutClass: string): HTMLElement {
     const item = document.createElement("div");
-    item.className = ["study-card", layoutClass, options.isOpened ? "is-opened" : ""].filter(Boolean).join(" ");
+    item.className = ["study-card", layoutClass, options.isOpened ? "is-opened" : "", options.isTaken ? "is-taken" : ""]
+        .filter(Boolean).join(" ");
     item.setAttribute("data-study-id", study.id ?? "");
     return item;
 }
@@ -959,10 +965,16 @@ function createStudyActions(study: Study, item: HTMLElement, options: StudyCardO
     return actions;
 }
 
-// The researcher and when the study was found, on one line.
-function createStudySub(study: Study): HTMLElement {
+// The researcher and when the study was found, on one line, after "Taken" if the
+// user has already reserved, started or submitted it on Prolific.
+function createStudySub(study: Study, isTaken: boolean): HTMLElement {
     const sub = document.createElement("div");
     sub.className = "study-sub";
+    if (isTaken) {
+        const taken = createTextElement("span", "study-taken", "Taken");
+        taken.title = "You reserved, started or submitted this study on Prolific";
+        sub.append(taken);
+    }
     sub.append(
         createTextElement("span", "study-researcher", study.researcher || "Unknown"),
         createTextElement("span", "study-created-at", study.createdAt ? formatDate(study.createdAt) : ""),
@@ -975,7 +987,7 @@ function createStudyRow(study: Study, options: StudyCardOptions): HTMLElement {
     row.append(
         createTitleLink(study, row),
         createTextElement("div", "study-meta", getStudyMeta(study)),
-        createStudySub(study),
+        createStudySub(study, options.isTaken),
         createStudyActions(study, row, options, false),
     );
     return row;
@@ -993,7 +1005,7 @@ function createLabeledText(className: string, label: string, value: string): HTM
 function createStudyCard(study: Study, options: StudyCardOptions): HTMLElement {
     const card = createStudyShell(study, options, "is-detailed");
     const details = [
-        createStudySub(study),
+        createStudySub(study, options.isTaken),
         createLabeledText("study-reward", "Pay:", study.reward || "N/A"),
         createTextElement("div", "study-reward-hour", study.rewardPerHour ? `${study.rewardPerHour}/hr` : ""),
         createLabeledText("study-time", "Time:", study.time || "N/A"),

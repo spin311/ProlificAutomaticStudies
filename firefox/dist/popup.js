@@ -118,6 +118,8 @@ const OPENED_STUDY_IDS = "openedStudyIds";
 const OPENED_STUDY_IDS_LIMIT = 1000;
 const MIDDLE_BUTTON = 1;
 let openedStudyIds = [];
+// Studies reserved, started or submitted on Prolific itself; takenStudies.js keeps them.
+const TAKEN_STUDY_IDS = "takenStudyIds";
 function addOpenedStudyId(ids, id) {
     return [...ids.filter((openedId) => openedId !== id), id].slice(-OPENED_STUDY_IDS_LIMIT);
 }
@@ -203,7 +205,7 @@ function setupTabView() {
     }
     openInTab === null || openInTab === void 0 ? void 0 : openInTab.addEventListener("click", () => browser.tabs.create({ url: browser.runtime.getURL(TAB_VIEW_URL) }));
 }
-const STUDY_LIST_KEYS = ["currentStudies", BOOKMARKED_STUDIES, OPENED_STUDY_IDS];
+const STUDY_LIST_KEYS = ["currentStudies", BOOKMARKED_STUDIES, OPENED_STUDY_IDS, TAKEN_STUDY_IDS];
 function isStudiesSectionShown() {
     const studies = document.getElementById("studies");
     return studies !== null && !studies.hidden;
@@ -497,7 +499,7 @@ function setCurrentActiveTab() {
 }
 function populateStudies() {
     return __awaiter(this, arguments, void 0, function* (search = '', sort = "") {
-        var _a, _b, _c;
+        var _a, _b, _c, _d;
         if (!search) {
             const searchInput = document.getElementById("search-studies");
             search = searchInput.value;
@@ -507,7 +509,7 @@ function populateStudies() {
             sort = result["sortStudies"];
         }
         const studiesContainer = getStudiesContainer();
-        const result = yield browser.storage.local.get(["currentStudies", OPENED_STUDY_IDS, BOOKMARKED_STUDIES, STUDIES_VIEW, STUDIES_LAYOUT]);
+        const result = yield browser.storage.local.get(["currentStudies", OPENED_STUDY_IDS, TAKEN_STUDY_IDS, BOOKMARKED_STUDIES, STUDIES_VIEW, STUDIES_LAYOUT]);
         const bookmarks = (_a = result[BOOKMARKED_STUDIES]) !== null && _a !== void 0 ? _a : [];
         const view = result[STUDIES_VIEW] === "saved" ? "saved" : "all";
         const layout = result[STUDIES_LAYOUT] === "cards" ? "cards" : "list";
@@ -560,9 +562,11 @@ function populateStudies() {
             }
         });
         const bookmarkedIds = new Set(bookmarks.map((saved) => saved.id));
+        const takenIds = new Set((_d = result[TAKEN_STUDY_IDS]) !== null && _d !== void 0 ? _d : []);
         const createItem = layout === "cards" ? createStudyCard : createStudyRow;
         const rows = currentStudies.map((study) => createItem(study, {
             isOpened: study.id !== null && openedStudyIds.includes(study.id),
+            isTaken: study.id !== null && takenIds.has(study.id),
             isSaved: bookmarkedIds.has(study.id),
             onToggleSaved: () => toggleStudyBookmark(study),
             // In Saved, the star is the way to remove a study.
@@ -905,7 +909,8 @@ function createDeleteButton(study, onDelete, isLabelled) {
 function createStudyShell(study, options, layoutClass) {
     var _a;
     const item = document.createElement("div");
-    item.className = ["study-card", layoutClass, options.isOpened ? "is-opened" : ""].filter(Boolean).join(" ");
+    item.className = ["study-card", layoutClass, options.isOpened ? "is-opened" : "", options.isTaken ? "is-taken" : ""]
+        .filter(Boolean).join(" ");
     item.setAttribute("data-study-id", (_a = study.id) !== null && _a !== void 0 ? _a : "");
     return item;
 }
@@ -938,16 +943,22 @@ function createStudyActions(study, item, options, isLabelled) {
         actions.append(createDeleteButton(study, options.onDelete, isLabelled));
     return actions;
 }
-// The researcher and when the study was found, on one line.
-function createStudySub(study) {
+// The researcher and when the study was found, on one line, after "Taken" if the
+// user has already reserved, started or submitted it on Prolific.
+function createStudySub(study, isTaken) {
     const sub = document.createElement("div");
     sub.className = "study-sub";
+    if (isTaken) {
+        const taken = createTextElement("span", "study-taken", "Taken");
+        taken.title = "You reserved, started or submitted this study on Prolific";
+        sub.append(taken);
+    }
     sub.append(createTextElement("span", "study-researcher", study.researcher || "Unknown"), createTextElement("span", "study-created-at", study.createdAt ? formatDate(study.createdAt) : ""));
     return sub;
 }
 function createStudyRow(study, options) {
     const row = createStudyShell(study, options, "is-compact");
-    row.append(createTitleLink(study, row), createTextElement("div", "study-meta", getStudyMeta(study)), createStudySub(study), createStudyActions(study, row, options, false));
+    row.append(createTitleLink(study, row), createTextElement("div", "study-meta", getStudyMeta(study)), createStudySub(study, options.isTaken), createStudyActions(study, row, options, false));
     return row;
 }
 function createLabeledText(className, label, value) {
@@ -961,7 +972,7 @@ function createLabeledText(className, label, value) {
 function createStudyCard(study, options) {
     const card = createStudyShell(study, options, "is-detailed");
     const details = [
-        createStudySub(study),
+        createStudySub(study, options.isTaken),
         createLabeledText("study-reward", "Pay:", study.reward || "N/A"),
         createTextElement("div", "study-reward-hour", study.rewardPerHour ? `${study.rewardPerHour}/hr` : ""),
         createLabeledText("study-time", "Time:", study.time || "N/A"),

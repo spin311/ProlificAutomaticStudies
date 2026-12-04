@@ -300,6 +300,36 @@ for (const build of BUILDS) {
                 assert.deepEqual(rows(elements).map((row) => row.classList.contains("is-opened")), [true, false]);
             });
 
+            test("dims studies taken on Prolific and labels them Taken", async () => {
+                // Arrange
+                const { popup, elements } = openPopup({
+                    local: { currentStudies: [study("a1", "One"), study("b2", "Two")], takenStudyIds: ["b2"] },
+                });
+
+                // Act
+                await popup.populateStudies("", "created+");
+
+                // Assert
+                const [first, second] = rows(elements);
+                assert.equal(first.classList.contains("is-taken"), false);
+                assert.deepEqual(findAll(first, "study-taken"), []);
+                assert.ok(second.classList.contains("is-taken"));
+                assert.deepEqual(findAll(second, "study-taken").map(textOf), ["Taken"]);
+            });
+
+            test("redraws when a study is taken while the list is shown", async () => {
+                // Arrange
+                const { popup, elements, storage } = openPopup({ local: { currentStudies: [study("a1", "One")] } });
+                popup.watchStudyChanges();
+                await popup.changeTab("studies");
+
+                // Act
+                await storage.local.set({ takenStudyIds: ["a1"] });
+
+                // Assert
+                assert.ok(rows(elements)[0].classList.contains("is-taken"));
+            });
+
             test("marks a study as opened when its link is clicked", async () => {
                 // Arrange
                 const { popup, elements, storage } = openPopup({ local: { currentStudies: [study("a1", "One")] } });
@@ -902,6 +932,21 @@ for (const build of BUILDS) {
                 assert.equal(textOf(saveButton), "Save");
                 assert.deepEqual(iconsOf(saveButton), ["star-filled"]);
                 assert.equal(saveButton["aria-pressed"], "true");
+            });
+
+            test("cards label studies taken on Prolific", async () => {
+                // Arrange
+                const { popup, elements } = openPopup({
+                    local: { currentStudies: [study("a1", "One")], takenStudyIds: ["a1"], studiesLayout: "cards" },
+                });
+
+                // Act
+                await popup.populateStudies("", "created+");
+
+                // Assert
+                const [card] = findAll(container(elements), "study-card");
+                assert.ok(card.classList.contains("is-taken"));
+                assert.deepEqual(findAll(card, "study-taken").map(textOf), ["Taken"]);
             });
 
             test("marks an opened card right away", async () => {

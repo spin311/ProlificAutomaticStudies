@@ -704,24 +704,24 @@ input[type="range"] {
     background: var(--hover);
 }
 
-/* Opened from the popup: kept, but pushed back. A row fades its content, not the
-   line above it; a card fades whole. */
-.study-card.is-compact.is-opened > * {
+/* Opened from the popup, or taken on Prolific: kept, but pushed back. A row fades
+   its content, not the line above it; a card fades whole. */
+.study-card.is-compact:is(.is-opened, .is-taken) > * {
     opacity: 0.6;
 }
 
-.study-card.is-compact.is-opened:hover > *,
-.study-card.is-compact.is-opened:focus-within > * {
+.study-card.is-compact:is(.is-opened, .is-taken):hover > *,
+.study-card.is-compact:is(.is-opened, .is-taken):focus-within > * {
     opacity: 1;
 }
 
-.study-card.is-detailed.is-opened {
+.study-card.is-detailed:is(.is-opened, .is-taken) {
     background: transparent;
     opacity: 0.6;
 }
 
-.study-card.is-detailed.is-opened:hover,
-.study-card.is-detailed.is-opened:focus-within {
+.study-card.is-detailed:is(.is-opened, .is-taken):hover,
+.study-card.is-detailed:is(.is-opened, .is-taken):focus-within {
     opacity: 1;
 }
 
@@ -755,6 +755,13 @@ input[type="range"] {
     gap: 8px;
     color: var(--muted);
     font-size: 0.9rem;
+}
+
+/* Taken on Prolific: says why the study is faded, before the researcher. */
+.study-taken {
+    flex-shrink: 0;
+    color: var(--ink);
+    font-weight: 600;
 }
 
 .study-researcher {
@@ -839,6 +846,11 @@ input[type="range"] {
     justify-content: space-between;
     gap: 12px;
     font-size: 0.9rem;
+}
+
+/* Keeps "Taken" beside the researcher, with the date still on the right. */
+.is-detailed .study-taken + .study-researcher {
+    margin-right: auto;
 }
 
 .study-reward {

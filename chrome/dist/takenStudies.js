@@ -14,7 +14,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 const TAKEN_STUDIES_REQUEST_EVENT = "psn:taken-studies-request";
 const TAKEN_STUDIES_RESULT_EVENT = "psn:taken-studies-result";
-const TAKEN_STUDY_IDS = "takenStudyIds";
+const TAKEN_STUDY_IDS_KEY = "takenStudyIds";
 // Weeks of studies, like the popup's opened ones; the oldest drop off first.
 const TAKEN_STUDY_IDS_LIMIT = 1000;
 // Prolific ids are MongoDB ObjectIds.
@@ -62,13 +62,13 @@ function parseTakenStudyIds(answer) {
 function storeTakenStudyIds(ids) {
     return __awaiter(this, void 0, void 0, function* () {
         const store = () => __awaiter(this, void 0, void 0, function* () {
-            const result = yield chrome.storage.local.get(TAKEN_STUDY_IDS);
-            const stored = Array.isArray(result[TAKEN_STUDY_IDS]) ? result[TAKEN_STUDY_IDS] : [];
+            const result = yield chrome.storage.local.get(TAKEN_STUDY_IDS_KEY);
+            const stored = Array.isArray(result[TAKEN_STUDY_IDS_KEY]) ? result[TAKEN_STUDY_IDS_KEY] : [];
             const storedIds = new Set(stored);
             const newIds = ids.filter((id) => !storedIds.has(id));
             if (newIds.length === 0)
                 return;
-            yield chrome.storage.local.set({ [TAKEN_STUDY_IDS]: [...stored, ...newIds].slice(-TAKEN_STUDY_IDS_LIMIT) });
+            yield chrome.storage.local.set({ [TAKEN_STUDY_IDS_KEY]: [...stored, ...newIds].slice(-TAKEN_STUDY_IDS_LIMIT) });
         });
         yield ("locks" in navigator ? navigator.locks.request(TAKEN_STUDIES_LOCK, store) : store());
     });

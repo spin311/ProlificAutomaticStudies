@@ -5,7 +5,7 @@
 
 const TAKEN_STUDIES_REQUEST_EVENT = "psn:taken-studies-request";
 const TAKEN_STUDIES_RESULT_EVENT = "psn:taken-studies-result";
-const TAKEN_STUDY_IDS = "takenStudyIds";
+const TAKEN_STUDY_IDS_KEY = "takenStudyIds";
 // Weeks of studies, like the popup's opened ones; the oldest drop off first.
 const TAKEN_STUDY_IDS_LIMIT = 1000;
 // Prolific ids are MongoDB ObjectIds.
@@ -52,12 +52,12 @@ function parseTakenStudyIds(answer: unknown): string[] {
 // Read and write under one lock, so two Prolific tabs can't drop each other's ids.
 async function storeTakenStudyIds(ids: string[]): Promise<void> {
     const store = async (): Promise<void> => {
-        const result = await chrome.storage.local.get(TAKEN_STUDY_IDS);
-        const stored: string[] = Array.isArray(result[TAKEN_STUDY_IDS]) ? result[TAKEN_STUDY_IDS] : [];
+        const result = await chrome.storage.local.get(TAKEN_STUDY_IDS_KEY);
+        const stored: string[] = Array.isArray(result[TAKEN_STUDY_IDS_KEY]) ? result[TAKEN_STUDY_IDS_KEY] : [];
         const storedIds = new Set(stored);
         const newIds = ids.filter((id) => !storedIds.has(id));
         if (newIds.length === 0) return;
-        await chrome.storage.local.set({ [TAKEN_STUDY_IDS]: [...stored, ...newIds].slice(-TAKEN_STUDY_IDS_LIMIT) });
+        await chrome.storage.local.set({ [TAKEN_STUDY_IDS_KEY]: [...stored, ...newIds].slice(-TAKEN_STUDY_IDS_LIMIT) });
     };
     await ("locks" in navigator ? navigator.locks.request(TAKEN_STUDIES_LOCK, store) : store());
 }
