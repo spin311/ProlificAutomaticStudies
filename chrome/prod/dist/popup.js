@@ -290,6 +290,14 @@ function replaceKeepingScroll(container, nodes) {
     if (focused)
         restoreRowFocus(container, focused);
 }
+// The list draws its rows in one panel (see #studies-container.is-list in popup.css);
+// cards, the empty message and a search with no match sit on the page.
+function setListPanel(container, isPanel) {
+    if (isPanel)
+        container.classList.add("is-list");
+    else
+        container.classList.remove("is-list");
+}
 function showStudiesFromTop() {
     return __awaiter(this, arguments, void 0, function* (search = "") {
         yield populateStudies(search);
@@ -513,6 +521,7 @@ function populateStudies() {
             const message = view === "saved"
                 ? "No saved studies yet. Click the star on a study to keep it here."
                 : "No studies available.";
+            setListPanel(studiesContainer, false);
             replaceKeepingScroll(studiesContainer, [createTextElement("p", "text-center", message)]);
             return;
         }
@@ -562,6 +571,7 @@ function populateStudies() {
             // In Saved, the star is the way to remove a study.
             onDelete: view === "all" ? () => deleteStudy(study.id) : null,
         }));
+        setListPanel(studiesContainer, layout === "list" && rows.length > 0);
         replaceKeepingScroll(studiesContainer, rows);
     });
 }

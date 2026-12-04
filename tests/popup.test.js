@@ -792,6 +792,35 @@ for (const build of BUILDS) {
                 assert.equal(elements["layout-cards"]["aria-pressed"], "false");
             });
 
+            test("draws list rows in one panel, but not cards, an empty list or a search with no match", async () => {
+                // Arrange
+                const studies = [study("a1", "A study")];
+                const panelFor = async (local, search = "") => {
+                    const { popup, elements } = openPopup({ local });
+                    await popup.populateStudies(search, "created+");
+                    return container(elements).classList.contains("is-list");
+                };
+
+                // Act + Assert
+                assert.equal(await panelFor({ currentStudies: studies }), true);
+                assert.equal(await panelFor({ currentStudies: studies, studiesLayout: "cards" }), false);
+                assert.equal(await panelFor({ currentStudies: [] }), false);
+                assert.equal(await panelFor({ currentStudies: studies }, "no such study"), false);
+            });
+
+            test("drops the panel when switching from the list to cards", async () => {
+                // Arrange
+                const { popup, elements, storage } = openPopup({ local: { currentStudies: [study("a1", "A study")] } });
+                await popup.populateStudies("", "created+");
+
+                // Act
+                await storage.local.set({ studiesLayout: "cards" });
+                await popup.populateStudies("", "created+");
+
+                // Assert
+                assert.equal(container(elements).classList.contains("is-list"), false);
+            });
+
             test("cards put every detail on its own labelled line", async () => {
                 // Arrange
                 const { popup, elements } = openPopup({ local: { currentStudies: [study("a1", "A study")], studiesLayout: "cards" } });
