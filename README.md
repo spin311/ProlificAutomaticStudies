@@ -1,23 +1,56 @@
 # Prolific Studies Notifier
 
-Welcome Prolific Studies Notifier! <img src="imgs/logo.png" alt="icon" height="32">
+![Prolific Studies Notifier: a sound and a desktop notification for every new study](docs/readme/banner.png)
 
-Get notified when new studies are available on [Prolific](https://app.prolific.com/).
-Free and open source under the [MIT License](LICENSE).
-Extension works by notifying when Prolific tab title changes, so [Prolific](https://app.prolific.com/) tab must be opened for the extension to work.
+A browser extension that alerts you with a sound and a desktop notification when a new study appears on [Prolific](https://app.prolific.com/). It only notifies: it never joins or reserves studies.
 
-## Download
+[Chrome Web Store](https://chromewebstore.google.com/detail/prolific-studies-notifier/mlicfddkgjkeajfgkihplfbgpmbonbao?utm_source=ProlificAutomaticStudies-readme) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/prolific-studies-notifier/?utm_source=ProlificAutomaticStudies-readme)
 
-- [Chrome Web Store](https://chromewebstore.google.com/detail/prolific-studies-notifier/mlicfddkgjkeajfgkihplfbgpmbonbao?utm_source=ProlificAutomaticStudies-readme)
-- [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/prolific-studies-notifier/?utm_source=ProlificAutomaticStudies-readme)
+It needs an open Prolific tab, which can stay in the background.
 
-If you like the extension, please give it a star on GitHub! <img src="docs/imgs/github-star.png" alt="icon" height="32">
+## Features
 
-## Support Our Efforts
+- Six alert sounds or your own audio file, with adjustable volume.
+- Desktop notifications with reward, hourly rate, duration and researcher. When several studies appear at once, the highest-paying comes first.
+- Filters for minimum reward, hourly rate and duration, and keywords to skip in study or researcher names.
+- Optional single alert per study.
+- A study list with search, sorting, saved studies, remaining places and CSV export. Studies you have taken are marked.
+- Detects studies that appear only in Prolific's Projects tab.
+- Keeps the Prolific tab active and reloads it if it stops refreshing.
+- Optional fast mode (unofficial, off by default): checks every 60 seconds and pauses if Prolific limits your account.
+- Can open Prolific when the browser starts.
 
-Donations help me make tools like this for free in my spare time. Any amount helps! ❤️
+<p>
+  <img src="docs/readme/screenshot-2-studies.png" width="49%" alt="Study list with sorting and search">
+  <img src="docs/readme/screenshot-3-settings.png" width="49%" alt="Alert and checking settings">
+</p>
+<p>
+  <img src="docs/readme/screenshot-4-filters.png" width="49%" alt="Filters for minimum pay and keywords">
+  <img src="docs/readme/screenshot-1-alert.png" width="49%" alt="Desktop notifications for new studies">
+</p>
 
-Sponsor me on GitHub, or donate with PayPal or any credit card:
+## Setup
+
+1. Open Prolific and keep the Studies page open in a tab.
+2. Click Test in the popup to check the sound and the notification.
+
+If notifications don't appear, allow them for your browser in the operating system: Settings > System > Notifications on Windows, System Settings > Notifications on macOS.
+
+<details>
+<summary>Notification settings screenshots</summary>
+
+![Notification settings in Chrome](docs/imgs/enableGoogle.png)
+![Notification settings in Windows](docs/imgs/enableWindows.png)
+
+</details>
+
+## Privacy
+
+The extension reads only the Prolific page you have open. It makes no network requests and has no analytics or tracking. Settings stay in your browser, and a custom sound stays on the device where you added it. Permissions: storage, notifications and app.prolific.com, plus offscreen on Chrome to play sounds. On uninstall, a feedback page on svitspindler.com opens with the extension version and browser in its address (on Chrome also the browser language and install date).
+
+## Support
+
+I maintain Prolific Studies Notifier in my spare time. Sponsorships and donations help keep it free, and so do ratings on the [Chrome Web Store](https://chromewebstore.google.com/detail/prolific-studies-notifier/mlicfddkgjkeajfgkihplfbgpmbonbao?utm_source=ProlificAutomaticStudies-readme) and [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/prolific-studies-notifier/?utm_source=ProlificAutomaticStudies-readme).
 
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/spin311?metadata_source=ProlificAutomaticStudies-readme)
 
@@ -25,10 +58,17 @@ Sponsor me on GitHub, or donate with PayPal or any credit card:
 
 ### Sponsors
 
-<!-- Cards follow the GitHub Sponsors tiers.
-     Top row, $15 a month: picture 120px (s=240), name in <b>, cell width 200, optional message and link.
-       The open-spot card stays last in this row.
-     Second row, $5 a month: picture 64px (s=128), name in <sub>, cell width 96. Name and picture only.
+<!-- Cards follow the GitHub Sponsors tiers. Never list a private sponsorship.
+     $15 a month: a row of its own above the $5 row, added only while someone sponsors at that tier:
+       <table>
+         <tr>
+           <td align="center" valign="top" width="200">
+             <a href="https://github.com/LOGIN"><img src="https://avatars.githubusercontent.com/u/ID?v=4&s=240" width="120" height="120" alt="LOGIN"><br><b>LOGIN</b></a>
+           </td>
+         </tr>
+       </table>
+       Picture 120px (s=240), name in <b>, cell width 200, optional message and link.
+     $5 a month: picture 64px (s=128), name in <sub>, cell width 96. Name and picture only.
      Past sponsors, $50 or more once (GitHub Sponsors or PayPal): picture 96px (s=192), name in <b>, cell width 180,
        optional message and link. A PayPal donor without a GitHub name gets a card without a picture.
      Messages and links come through svitspindler.com/contact or a PayPal note. One short line in the sponsor's words,
@@ -36,15 +76,7 @@ Sponsor me on GitHub, or donate with PayPal or any credit card:
        <br><sub>Their message</sub><br><sub><a href="https://example.com">example.com</a></sub>
      Every <td> gets valign="top" so the cards in a row line up. -->
 
-These people keep my extensions free and maintained. Thank you! [Become a sponsor](https://github.com/sponsors/spin311?metadata_source=ProlificAutomaticStudies-readme) to join them.
-
-<table>
-  <tr>
-    <td align="center" valign="top" width="200">
-      <a href="https://github.com/sponsors/spin311?metadata_source=ProlificAutomaticStudies-readme-spot"><img src=".github/assets/sponsor-spot.svg" width="120" height="120" alt="Open sponsor spot"><br><b>Your name here</b></a><br><sub>your message and link</sub>
-    </td>
-  </tr>
-</table>
+Thank you to everyone who sponsors these extensions. [Become a sponsor](https://github.com/sponsors/spin311?metadata_source=ProlificAutomaticStudies-readme).
 
 <table>
   <tr>
@@ -66,47 +98,27 @@ These people keep my extensions free and maintained. Thank you! [Become a sponso
 
 #### What sponsors get
 
-Hundreds of people open these repos every week, so your card gets seen.
+- $5 a month: your name and avatar in this list, in all three extension READMEs.
+- $15 a month: a large card at the top of the list, with a short message and a link.
+- $50 once, through [GitHub Sponsors](https://github.com/sponsors/spin311?metadata_source=ProlificAutomaticStudies-readme) or [PayPal](https://www.paypal.com/donate/?hosted_button_id=4WXEWMN3QGLGY): a card under Past sponsors, with a short message and a link.
 
-- **$5 a month:** your name and picture here and in the READMEs of my other two extensions.
-- **$15 a month:** the top spot in all three READMEs. The biggest card, your name in bold, and your own message and link under it: your project, your channel, or just a hello.
-- **$50 once**, with [GitHub Sponsors](https://github.com/sponsors/spin311?metadata_source=ProlificAutomaticStudies-readme) or [PayPal](https://www.paypal.com/donate/?hosted_button_id=4WXEWMN3QGLGY): a big card under Past sponsors, with your own message and link. It stays there.
+Send your message and link through the [contact form](https://svitspindler.com/contact) or in the PayPal note. I review each one before adding it.
 
-Send your message and link through the [contact form on my site](https://svitspindler.com/contact), or write them in the PayPal note. I read each one and add it by hand.
+## Development
 
-## Enabling Notifications
+The code exists once per browser, in `chrome/` and `firefox/`. TypeScript sources in `src/` compile with `tsc` into `dist/`, and `prod/` holds the extension as shipped, with a copy of `dist/`.
 
-For notifications to work, you must enable them on your browser AND on your system.
+To load it, choose Load unpacked with `chrome/prod` on `chrome://extensions` (Developer mode on), or load `firefox/prod/manifest.json` from `about:debugging` in Firefox.
 
-![Enable on Google](docs/imgs/enableGoogle.png)
-![Enable on Windows](docs/imgs/enableWindows.png)
-
-## How to use the extension:
-
-![Popup Screenshot](docs/imgs/help.png)
-
-1. Number of studies this extension has notified you.
-2. Open Prolific when opening browser.
-3. Option to play audio sound chosen below when new study is available.
-4. Option to show a notification when new study is available.
-5. Select audio volume.
-6. Select audio sound from a list.
-7. Test sound and notification.
-8. [GitHub page for extension](https://github.com/spin311/ProlificAutomaticStudies)
-9. Open Prolific website.
-10. [Donate with PayPal or any credit card](https://www.paypal.com/donate/?hosted_button_id=4WXEWMN3QGLGY)
-
-![Pin extension](docs/imgs/pin.png)
-Make sure to pin the extension.
+```bash
+node --test tests/                 # tests against both compiled builds
+npx web-ext lint -s firefox/prod   # Firefox checks
+```
 
 ## License
 
-[MIT License](LICENSE). Free and open source: you can use, change and share the code, as long as you keep the copyright notice.
-
-The MIT License applies to every version, including earlier ones that shipped without a license file or under the PolyForm Noncommercial License 1.0.0 (4.1.0 to 4.2.2).
+[MIT License](LICENSE). It applies to every version, including those that shipped without a license file or under the PolyForm Noncommercial License 1.0.0 (4.1.0 to 4.2.2).
 
 ## Contact
 
-If you have any suggestions or questions, you can contact me at [spin311pro@gmail.com](mailto:spin311pro@gmail.com)
-
-Enjoy 😊
+[spin311pro@gmail.com](mailto:spin311pro@gmail.com) or [GitHub issues](https://github.com/spin311/ProlificAutomaticStudies/issues).
