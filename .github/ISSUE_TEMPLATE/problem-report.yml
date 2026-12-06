@@ -59,6 +59,7 @@ body:
       description: >-
         Filled in when you report from the extension's popup: version, browser, the settings and filters
         (numbers only, never your blocked words), how many Prolific tabs are open, and when a study was
-        last seen. In Firefox the popup copies them to your clipboard: paste them here.
+        last seen. In Firefox the popup copies them to your clipboard: if this field only says "The popup
+        copied the details to your clipboard", paste over that line.
         Reporting from GitHub directly? Tell us your browser and the extension's version instead.
       render: text
