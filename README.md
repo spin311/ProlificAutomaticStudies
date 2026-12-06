@@ -46,7 +46,7 @@ If notifications don't appear, allow them for your browser in the operating syst
 
 ## Privacy
 
-The extension reads only the Prolific page you have open. It makes no network requests and has no analytics or tracking. Settings stay in your browser, and a custom sound stays on the device where you added it. Permissions: storage, notifications and app.prolific.com, plus offscreen on Chrome to play sounds. On uninstall, a feedback page on svitspindler.com opens with the extension version and browser in its address (on Chrome also the browser language and install date).
+The extension reads only the Prolific page you have open. It makes no network requests and has no analytics or tracking. Settings stay in your browser, and a custom sound stays on the device where you added it. Permissions: storage, notifications and app.prolific.com, plus offscreen on Chrome to play sounds. On uninstall, a feedback page on svitspindler.com opens with the extension version and browser in its address (on Chrome also the browser language and install date). "Report a problem" in the popup opens a GitHub issue form with the version, browser and settings (numbers only, never your blocked words): Chrome fills them in, Firefox copies them for you to paste. Nothing is sent unless you submit the issue yourself.
 
 ## Support
 
@@ -135,4 +135,4 @@ npx web-ext lint -s firefox/prod   # Firefox checks
 
 ## Contact
 
-[spin311pro@gmail.com](mailto:spin311pro@gmail.com) or [GitHub issues](https://github.com/spin311/ProlificAutomaticStudies/issues).
+Something not working? Press **Report a problem** at the bottom of the popup. Otherwise [spin311pro@gmail.com](mailto:spin311pro@gmail.com) or [GitHub issues](https://github.com/spin311/ProlificAutomaticStudies/issues).

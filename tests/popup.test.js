@@ -1506,7 +1506,7 @@ for (const build of BUILDS) {
                 // Act + Assert
                 assert.match(html, /Enjoying Prolific Studies Notifier\?/);
                 assert.match(html, /A quick rating helps other participants find it\./);
-                assert.match(html, /href="https:\/\/github\.com\/spin311\/ProlificAutomaticStudies\/issues\/new"/);
+                assert.match(html, /id="reviewReport" href="https:\/\/github\.com\/spin311\/ProlificAutomaticStudies\/issues\/new\?template=problem-report\.yml"/);
             });
         });
 

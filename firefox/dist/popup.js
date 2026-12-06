@@ -494,14 +494,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const counter = document.getElementById("counter");
         const playAudio = document.getElementById("playAudio");
         const resetValuesBtn = document.getElementById("resetValues");
-        const donateText = document.getElementById('donateText');
-        const donateImg = document.getElementById('donateImg');
         const downloadCSVButton = document.getElementById("downloadCSV");
-        if (donateImg && donateText) {
-            donateText.addEventListener('mouseover', function () {
-                donateImg.style.visibility = 'visible';
-            });
-        }
+        // Before the first await: a click on the report links must never fall through to the bare form.
+        setupProblemReportLinks();
         yield renderPopup();
         setTabState("settings-tab", "settings");
         setTabState("filters-tab", "filters");
