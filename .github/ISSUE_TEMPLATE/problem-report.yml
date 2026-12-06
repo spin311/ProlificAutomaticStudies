@@ -1,0 +1,65 @@
+# Opened from the extension's popup ("Report a problem" in the footer, or "Not working?
+# Report it" on the rating card). The Chrome build fills in `diagnostics` through the
+# address; the Firefox build copies the same text to the clipboard and asks the user to
+# paste it. Keep the field id in sync with chrome|firefox/src/problemReport.ts.
+name: Problem report
+description: Something doesn't work, such as missing alerts, the sound or the studies list.
+labels: ["problem-report"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Thanks for reporting. A report sent from the extension itself is the quickest to fix: open its
+        popup and press **Report a problem** at the bottom. That adds the version, browser and settings
+        below. The extension only notifies you: it never joins or reserves studies.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you expected, and what happened instead.
+      placeholder: A new study appeared on Prolific, but I got no sound or notification.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What you did, and what you saw at each step.
+      placeholder: |
+        1. Opened app.prolific.com/studies and left the tab open
+        2. A study appeared about 10 minutes later
+        3. No sound, and the popup's Studies tab didn't list it
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - Once so far
+  - type: dropdown
+    id: since
+    attributes:
+      label: Since when?
+      options:
+        - Since the last update
+        - It never worked for me
+        - It worked, then stopped without an update
+        - Not sure
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: >-
+        Optional. Drag an image here. Cover your Prolific ID and anything else personal first.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: >-
+        Filled in when you report from the extension's popup: version, browser, the settings and filters
+        (numbers only, never your blocked words), how many Prolific tabs are open, and when a study was
+        last seen. In Firefox the popup copies them to your clipboard: if this field only says "The popup
+        copied the details to your clipboard", paste over that line.
+        Reporting from GitHub directly? Tell us your browser and the extension's version instead.
+      render: text

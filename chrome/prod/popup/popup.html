@@ -26,7 +26,7 @@
     <div class="review-actions">
         <button id="reviewRate" type="button" class="btn">Rate it</button>
         <button id="reviewDismiss" type="button" class="btn btn-quiet review-dismiss">Not now</button>
-        <a class="review-report" href="https://github.com/spin311/ProlificAutomaticStudies/issues/new" target="_blank" rel="noopener noreferrer">Not working? Report it</a>
+        <a class="review-report" id="reviewReport" href="https://github.com/spin311/ProlificAutomaticStudies/issues/new?template=problem-report.yml" target="_blank" rel="noopener noreferrer">Not working? Report it</a>
     </div>
 </section>
 
@@ -223,14 +223,16 @@
 
 <footer class="app-footer">
     <a href="https://svitspindler.com/prolific-studies-notifier" target="_blank" rel="noopener noreferrer">Help</a>
-    <a href="https://github.com/spin311/ProlificAutomaticStudies" target="_blank" rel="noopener noreferrer">GitHub</a>
     <a href="https://app.prolific.com/" target="_blank" rel="noopener noreferrer">Prolific</a>
-    <a href="https://chromewebstore.google.com/search/spin311" target="_blank" rel="noopener noreferrer">Extensions</a>
+    <a href="https://github.com/spin311/ProlificAutomaticStudies" target="_blank" rel="noopener noreferrer">GitHub</a>
+    <!-- Opens the form with this popup's diagnostics (dist/problemReport.js); the address is the fallback. -->
+    <a href="https://github.com/spin311/ProlificAutomaticStudies/issues/new?template=problem-report.yml" id="reportProblem"
+       target="_blank" rel="noopener noreferrer">Report a problem</a>
     <a href="https://svitspindler.com/contact" target="_blank" rel="noopener noreferrer">Contact</a>
-    <a href="https://svitspindler.com/donate?src=ProlificAutomaticStudies-footer" target="_blank" rel="noopener noreferrer" id="donateText">Donate</a>
 </footer>
 
 
+<script src="../dist/problemReport.js"></script>
 <script src="../dist/popup.js"></script>
 </body>
 </html>

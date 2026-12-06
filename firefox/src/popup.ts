@@ -494,15 +494,10 @@ document.addEventListener('DOMContentLoaded', async function () {
     const counter = document.getElementById("counter") as HTMLSpanElement;
     const playAudio = document.getElementById("playAudio") as HTMLButtonElement;
     const resetValuesBtn = document.getElementById("resetValues") as HTMLButtonElement;
-    const donateText: HTMLElement | null = document.getElementById('donateText');
-    const donateImg: HTMLElement | null = document.getElementById('donateImg');
     const downloadCSVButton = document.getElementById("downloadCSV") as HTMLButtonElement;
 
-    if (donateImg && donateText) {
-        donateText.addEventListener('mouseover', function() {
-            donateImg.style.visibility = 'visible';
-        });
-    }
+    // Before the first await: a click on the report links must never fall through to the bare form.
+    setupProblemReportLinks();
     await renderPopup();
 
     setTabState("settings-tab", "settings");

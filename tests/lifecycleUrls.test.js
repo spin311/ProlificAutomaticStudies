@@ -240,10 +240,10 @@ for (const build of Object.keys(BUILDS)) {
     describe(`${build} donate links`, () => {
         const read = (...parts) => fs.readFileSync(path.join(__dirname, "..", build, ...parts), "utf8");
 
-        test("the header button and the footer link carry their place", () => {
+        test("the header button carries its place and is the popup's only Donate link", () => {
             const html = read("prod", "popup", "popup.html");
             assert.match(html, /<a href="https:\/\/svitspindler\.com\/donate\?src=ProlificAutomaticStudies-popup"\s+id="sponsorButton"/);
-            assert.match(html, /<a href="https:\/\/svitspindler\.com\/donate\?src=ProlificAutomaticStudies-footer"[^>]*id="donateText"/);
+            assert.doesNotMatch(html, /ProlificAutomaticStudies-footer|id="donateText"/);
         });
 
         test("the milestone card opens the donate page and has no GitHub tooltip", () => {
