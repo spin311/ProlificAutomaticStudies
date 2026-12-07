@@ -7,7 +7,9 @@
 //   the page is reloaded, only while the user is not on the tab and at most once
 //   per 15 minutes across all tabs, and not while fast mode is paused.
 // - After the extension updates, this copy of the script is cut off from the
-//   extension; it reloads its Studies tab once so the new version takes over.
+//   extension; it reloads its Studies tab once so the new version takes over,
+//   even while the user is on the tab. The update itself reloads only tabs on the
+//   Studies list's own address, not, for example, one left on a study's page.
 
 const WATCHDOG_STUDIES_LIST_SELECTOR = 'div[data-testid="studies-list"]';
 // The list request, not single-study requests like /participant/studies/<id>/.
@@ -32,8 +34,12 @@ function watchForStudiesFetches(): void {
     observer.observe({ type: "resource", buffered: true });
 }
 
+function hasStudiesList(): boolean {
+    return document.querySelector(WATCHDOG_STUDIES_LIST_SELECTOR) !== null;
+}
+
 function isUnwatchedStudiesList(): boolean {
-    return document.querySelector(WATCHDOG_STUDIES_LIST_SELECTOR) !== null && !document.hasFocus();
+    return hasStudiesList() && !document.hasFocus();
 }
 
 function isStudiesPageStale(now: number): boolean {
@@ -63,7 +69,8 @@ async function reloadIfStudiesPageStale(): Promise<void> {
 
 async function checkProlificTab(): Promise<void> {
     if (!isExtensionConnected()) {
-        if (isUnwatchedStudiesList()) location.reload();
+        // Until this tab reloads, it alerts nothing, so waiting for the user to leave it could take hours.
+        if (hasStudiesList()) location.reload();
         return;
     }
     await reloadIfStudiesPageStale();
