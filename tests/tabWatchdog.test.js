@@ -156,10 +156,24 @@ for (const build of BUILDS) {
         assert.equal(page.reloads, 1);
     });
 
-    test("waits for the user to leave the tab before reloading it after an update", async (t) => {
-        // Arrange
+    test("reloads its Studies tab after an update even while the user is on it", async (t) => {
+        // Arrange: the update does not reload a tab on a study's own page, and the
+        // user may keep that tab in front for hours
         startClock(t);
         const { page, chrome } = openStudiesTab({ focused: true });
+        delete chrome.runtime.id;
+
+        // Act
+        await advance(t, 61 * 1000);
+
+        // Assert
+        assert.equal(page.reloads, 1);
+    });
+
+    test("does not reload a page without the Studies list after an update", async (t) => {
+        // Arrange
+        startClock(t);
+        const { page, chrome } = openStudiesTab({ hasStudiesList: false });
         delete chrome.runtime.id;
 
         // Act

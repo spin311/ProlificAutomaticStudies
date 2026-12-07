@@ -8,7 +8,9 @@
 //   the page is reloaded, only while the user is not on the tab and at most once
 //   per 15 minutes across all tabs, and not while fast mode is paused.
 // - After the extension updates, this copy of the script is cut off from the
-//   extension; it reloads its Studies tab once so the new version takes over.
+//   extension; it reloads its Studies tab once so the new version takes over,
+//   even while the user is on the tab. The update itself reloads only tabs on the
+//   Studies list's own address, not, for example, one left on a study's page.
 var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
@@ -38,8 +40,11 @@ function watchForStudiesFetches() {
     });
     observer.observe({ type: "resource", buffered: true });
 }
+function hasStudiesList() {
+    return document.querySelector(WATCHDOG_STUDIES_LIST_SELECTOR) !== null;
+}
 function isUnwatchedStudiesList() {
-    return document.querySelector(WATCHDOG_STUDIES_LIST_SELECTOR) !== null && !document.hasFocus();
+    return hasStudiesList() && !document.hasFocus();
 }
 function isStudiesPageStale(now) {
     // Never seen a refresh: this page may not poll at all, so don't guess.
@@ -74,7 +79,8 @@ function reloadIfStudiesPageStale() {
 function checkProlificTab() {
     return __awaiter(this, void 0, void 0, function* () {
         if (!isExtensionConnected()) {
-            if (isUnwatchedStudiesList())
+            // Until this tab reloads, it alerts nothing, so waiting for the user to leave it could take hours.
+            if (hasStudiesList())
                 location.reload();
             return;
         }

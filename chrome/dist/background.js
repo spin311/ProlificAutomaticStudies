@@ -124,9 +124,7 @@ chrome.runtime.onInstalled.addListener((details) => __awaiter(void 0, void 0, vo
     }
     else if (details.reason === "update") {
         yield setUninstallPage();
-        const result = yield chrome.storage.sync.get([CURRENT_STUDIES]);
-        const prevStudies = result[CURRENT_STUDIES];
-        yield chrome.storage.local.set({ [CURRENT_STUDIES]: (prevStudies !== null && prevStudies !== void 0 ? prevStudies : []) });
+        yield moveSyncedStudiesToLocal();
         yield chrome.storage.sync.set({ [REFRESH_RATE]: 0
         });
         yield fillMissingSettings();
@@ -138,6 +136,28 @@ chrome.runtime.onInstalled.addListener((details) => __awaiter(void 0, void 0, vo
         yield reloadProlificStudiesTabs();
     }
 }));
+// Before 3.5.0 the Studies list was kept in storage.sync. A list still there moves
+// to storage.local once, but never replaces the one kept there since: copying it
+// over on every update emptied the popup's list after each update.
+// Never throws: the update must still reload the Studies tabs.
+function moveSyncedStudiesToLocal() {
+    return __awaiter(this, void 0, void 0, function* () {
+        try {
+            const synced = yield chrome.storage.sync.get(CURRENT_STUDIES);
+            const syncedStudies = synced[CURRENT_STUDIES];
+            if (syncedStudies === undefined)
+                return;
+            const local = yield chrome.storage.local.get(CURRENT_STUDIES);
+            if (!Array.isArray(local[CURRENT_STUDIES]) && Array.isArray(syncedStudies)) {
+                yield chrome.storage.local.set({ [CURRENT_STUDIES]: syncedStudies });
+            }
+            yield chrome.storage.sync.remove(CURRENT_STUDIES);
+        }
+        catch (error) {
+            console.error("Prolific Studies Notifier: could not move the synced Studies list", error);
+        }
+    });
+}
 function reloadProlificStudiesTabs() {
     return __awaiter(this, void 0, void 0, function* () {
         try {
