@@ -55,6 +55,12 @@ function makeStorageArea(areaName, initial, onChanged) {
             Object.assign(data, items);
             await onChanged.fire(changes, areaName);
         },
+        async remove(keys) {
+            const list = (Array.isArray(keys) ? keys : [keys]).filter((key) => key in data);
+            const changes = Object.fromEntries(list.map((key) => [key, { oldValue: data[key] }]));
+            list.forEach((key) => delete data[key]);
+            if (list.length > 0) await onChanged.fire(changes, areaName);
+        },
     };
 }
 

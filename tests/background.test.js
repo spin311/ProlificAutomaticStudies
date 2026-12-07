@@ -49,6 +49,69 @@ for (const build of BUILDS) {
         assert.deepEqual(calls.reloads, [1, 2]);
     });
 
+    test("keeps the Studies list when the extension updates", async () => {
+        // Arrange
+        const { chrome, storage } = loadBackground({ local: { currentStudies: [study] } });
+
+        // Act
+        await chrome.runtime.onInstalled.fire({ reason: "update" });
+
+        // Assert
+        assert.deepEqual(storage.local.data.currentStudies, [study]);
+    });
+
+    test("moves a Studies list kept in synced storage before 3.5.0 to local storage", async () => {
+        // Arrange
+        const { chrome, storage } = loadBackground({ sync: { currentStudies: [study] } });
+
+        // Act
+        await chrome.runtime.onInstalled.fire({ reason: "update" });
+
+        // Assert
+        assert.deepEqual(storage.local.data.currentStudies, [study]);
+        assert.equal("currentStudies" in storage.sync.data, false);
+    });
+
+    test("keeps the local Studies list over an old synced copy and drops that copy", async () => {
+        // Arrange
+        const oldStudy = { ...study, id: "fedcba9876543210fedcba98" };
+        const { chrome, storage } = loadBackground({ sync: { currentStudies: [oldStudy] }, local: { currentStudies: [study] } });
+
+        // Act
+        await chrome.runtime.onInstalled.fire({ reason: "update" });
+
+        // Assert
+        assert.deepEqual(storage.local.data.currentStudies, [study]);
+        assert.equal("currentStudies" in storage.sync.data, false);
+    });
+
+    test("drops a synced Studies list that is not a list without touching the local one", async () => {
+        // Arrange
+        const { chrome, storage } = loadBackground({ sync: { currentStudies: "broken" }, local: { currentStudies: [study] } });
+
+        // Act
+        await chrome.runtime.onInstalled.fire({ reason: "update" });
+
+        // Assert
+        assert.deepEqual(storage.local.data.currentStudies, [study]);
+        assert.equal("currentStudies" in storage.sync.data, false);
+    });
+
+    test("still reloads the Studies tabs when moving the synced Studies list fails", async () => {
+        // Arrange
+        const { chrome, calls, storage } = loadBackground({ tabs: PROLIFIC_TABS, sync: { currentStudies: [study] } });
+        storage.sync.remove = async () => {
+            throw new Error("sync unavailable");
+        };
+
+        // Act
+        await chrome.runtime.onInstalled.fire({ reason: "update" });
+
+        // Assert
+        assert.deepEqual(calls.reloads, [1, 2]);
+        assert.ok(calls.errors.some(([text]) => String(text).includes("could not move the synced Studies list")));
+    });
+
     test("reloads open Prolific Studies tabs after a fresh install", async (t) => {
         // Arrange
         startClock(t);
