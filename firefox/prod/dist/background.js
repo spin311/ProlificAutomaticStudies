@@ -103,7 +103,6 @@ function openWelcomeTab() {
     });
 }
 browser.runtime.onInstalled.addListener((_a) => __awaiter(void 0, [_a], void 0, function* ({ reason }) {
-    var _b;
     if (reason === "install") {
         yield setInitialValues();
         try {
@@ -118,8 +117,7 @@ browser.runtime.onInstalled.addListener((_a) => __awaiter(void 0, [_a], void 0, 
     }
     else if (reason === "update") {
         yield setUninstallPage();
-        const result = yield browser.storage.sync.get([CURRENT_STUDIES]);
-        yield browser.storage.local.set({ [CURRENT_STUDIES]: (_b = result[CURRENT_STUDIES]) !== null && _b !== void 0 ? _b : [] });
+        yield moveSyncedStudiesToLocal();
         yield browser.storage.sync.set({ [REFRESH_RATE]: 0 });
         yield fillMissingSettings();
         yield browser.browserAction.setBadgeText({ text: "New" });
@@ -129,6 +127,28 @@ browser.runtime.onInstalled.addListener((_a) => __awaiter(void 0, [_a], void 0, 
         yield reloadProlificStudiesTabs();
     }
 }));
+// Before 3.5.0 the Studies list was kept in storage.sync. A list still there moves
+// to storage.local once, but never replaces the one kept there since: copying it
+// over on every update emptied the popup's list after each update.
+// Never throws: the update must still reload the Studies tabs.
+function moveSyncedStudiesToLocal() {
+    return __awaiter(this, void 0, void 0, function* () {
+        try {
+            const synced = yield browser.storage.sync.get(CURRENT_STUDIES);
+            const syncedStudies = synced[CURRENT_STUDIES];
+            if (syncedStudies === undefined)
+                return;
+            const local = yield browser.storage.local.get(CURRENT_STUDIES);
+            if (!Array.isArray(local[CURRENT_STUDIES]) && Array.isArray(syncedStudies)) {
+                yield browser.storage.local.set({ [CURRENT_STUDIES]: syncedStudies });
+            }
+            yield browser.storage.sync.remove(CURRENT_STUDIES);
+        }
+        catch (error) {
+            console.error("Prolific Studies Notifier: could not move the synced Studies list", error);
+        }
+    });
+}
 function reloadProlificStudiesTabs() {
     return __awaiter(this, void 0, void 0, function* () {
         try {
