@@ -38,6 +38,9 @@ const CURRENT_STUDIES = 'currentStudies';
 const FAST_MODE_ENABLED_KEY = "fastMode";
 const FAST_MODE_INTERVAL_KEY = "fastModeInterval";
 const FAST_MODE_PAUSED_NOTIFICATION_ID = "fast-mode-paused";
+// Set on notifications that don't know their study. Given an empty id, the browser
+// makes one up, and a click would open it as if it were a study.
+const UNNAMED_STUDY_NOTIFICATION_PREFIX = "unnamed-study-";
 const PROLIFIC_STUDIES_URL = "https://app.prolific.com/studies";
 // Pages that only list studies, so reloading them cannot lose anything.
 const PROLIFIC_STUDIES_LIST_PATHS = ["/", "/studies", "/studies/"];
@@ -46,31 +49,23 @@ let creating: Promise<void> | null = null; // A global promise to avoid concurre
 initialize();
 chrome.runtime.onMessage.addListener(handleMessages);
 
-chrome.notifications.onClicked.addListener(function (notificationId: string): void {
-    if (notificationId === FAST_MODE_PAUSED_NOTIFICATION_ID) {
-        chrome.tabs.create({url: PROLIFIC_STUDIES_URL, active: true});
-    }
-    else if (!!notificationId) {
-        chrome.tabs.create({url: `https://app.prolific.com/studies/${notificationId}`, active: true});
-    }
-    else {
-        chrome.tabs.create({url: "https://app.prolific.com/", active: true});
-    }
-    chrome.notifications.clear(notificationId);
+function getNotificationUrl(notificationId: string): string {
+    const isStudyId = notificationId !== FAST_MODE_PAUSED_NOTIFICATION_ID
+        && !notificationId.startsWith(UNNAMED_STUDY_NOTIFICATION_PREFIX);
+    return isStudyId ? `${PROLIFIC_STUDIES_URL}/${notificationId}` : PROLIFIC_STUDIES_URL;
+}
+
+chrome.notifications.onClicked.addListener((notificationId: string): void => {
+    void chrome.tabs.create({ url: getNotificationUrl(notificationId), active: true });
+    void chrome.notifications.clear(notificationId);
 });
 
-chrome.notifications.onButtonClicked.addListener(function (notificationId: string, buttonIndex: number): void {
+chrome.notifications.onButtonClicked.addListener((notificationId: string, buttonIndex: number): void => {
     if (buttonIndex === 0) {
-        if (!!notificationId) {
-            chrome.tabs.create({url: `https://app.prolific.com/studies/${notificationId}`, active: true});
-        }
-        else {
-            chrome.tabs.create({url: "https://app.prolific.com/", active: true});
-        }
+        void chrome.tabs.create({ url: getNotificationUrl(notificationId), active: true });
     }
-    chrome.notifications.clear(notificationId);
+    void chrome.notifications.clear(notificationId);
 });
-
 
 const WELCOME_URL = "https://svitspindler.com/prolific-studies-notifier?welcome=1";
 const UNINSTALL_BASE_URL = "https://svitspindler.com/uninstall";
@@ -123,7 +118,9 @@ async function openWelcomeTab(): Promise<void> {
 
 chrome.runtime.onInstalled.addListener(async (details: { reason: string; }): Promise<void> => {
     if(details.reason === "install"){
-        await setInitialValues();
+        // Settings sync, so a second computer can find the user's own already there.
+        await fillMissingSettings();
+        await fillMissingIn(chrome.storage.local, { [CURRENT_STUDIES]: [] });
         try {
             await chrome.storage.local.set({[INSTALLED_ON_KEY]: todayUtc(new Date())});
         } catch (error) {
@@ -217,23 +214,15 @@ async function onProlificTabUpdated(_: number, _changeInfo: chrome.tabs.TabChang
         }
         const previousNumber: number = getNumberFromTitle(previousTitle);
         const currentNumber: number = getNumberFromTitle(tab.title);
-        const shouldFocusProlific = titleStorageValues[FOCUS_PROLIFIC] ?? false;
         await chrome.storage.sync.set({ [PROLIFIC_TITLE]: newTitle });
         if (currentNumber > previousNumber) {
             const shouldSendNotification = titleStorageValues[SHOW_NOTIFICATION] ?? true;
             if (shouldSendNotification) {
                 sendNotification();
             }
-            const shouldPlayAudio = titleStorageValues[AUDIO_ACTIVE] ?? true;
-            if (shouldPlayAudio) {
-                const audio = titleStorageValues[AUDIO] ?? 'alert1.mp3';
-                const volume = (titleStorageValues[VOLUME] ?? 100) / 100;
-                await playAudio(audio, volume);
-            }
-            if (shouldFocusProlific) {
-                await focusProlific();
-            }
+            const alert = playAlertAndFocus(titleStorageValues);
             await updateCounterAndBadge(currentNumber - previousNumber);
+            await alert;
         }
     }
 }
@@ -298,7 +287,7 @@ async function handleMessages(message: { target: string; type: any; data?: any; 
 
 async function handleNewStudies(studies: Study[]) {
     if (!studies || studies.length === 0) return;
-    const studiesStorageValues = await chrome.storage.sync.get([
+    const settings = await chrome.storage.sync.get([
         SHOW_NOTIFICATION,
         AUDIO_ACTIVE,
         FOCUS_PROLIFIC,
@@ -306,34 +295,36 @@ async function handleNewStudies(studies: Study[]) {
         VOLUME,
         USE_OLD,
     ]);
-    if (studiesStorageValues[USE_OLD] === true) return;
-    const shouldShowNotification: boolean = studiesStorageValues[SHOW_NOTIFICATION] ?? true;
-    const shouldPlayAudio: boolean = studiesStorageValues[AUDIO_ACTIVE] ?? true;
-    const shouldFocusProlific: boolean = studiesStorageValues[FOCUS_PROLIFIC] ?? false;
-
-    if (shouldPlayAudio) {
-        const audio = studiesStorageValues[AUDIO] ?? 'alert1.mp3';
-        const volume = (studiesStorageValues[VOLUME] ?? 100) / 100;
-        try {
-            await playAudio(audio, volume);
-        } catch (error) {
-            // A failed sound must not also cost the user the notification.
-            console.error("Prolific Studies Notifier: could not play the alert sound", error);
-        }
-    }
-    if (shouldFocusProlific) {
-        await focusProlific();
-    }
-    if (shouldShowNotification) {
+    if (settings[USE_OLD] === true) return;
+    // The notification goes first: it must not wait for the sound or be lost with it.
+    if (settings[SHOW_NOTIFICATION] ?? true) {
         studies
             .sort((a, b) => getFloatValueFromMoneyString(b.reward || "0") - getFloatValueFromMoneyString(a.reward || "0"))
             .forEach((study, index) => {
-                setTimeout(() => {
-                    sendNotification(study);
-                }, index === 0 ? 0 : 1000);
+                setTimeout(() => sendNotification(study), index === 0 ? 0 : 1000);
             });
     }
+    const alert = playAlertAndFocus(settings);
     await updateCounterAndBadge(studies.length);
+    await alert;
+}
+
+// Neither step may stop the other, and this never rejects.
+async function playAlertAndFocus(settings: Record<string, any>): Promise<void> {
+    if (settings[AUDIO_ACTIVE] ?? true) {
+        try {
+            await playAudio(settings[AUDIO] ?? 'alert1.mp3', (settings[VOLUME] ?? 100) / 100);
+        } catch (error) {
+            console.error("Prolific Studies Notifier: could not play the alert sound", error);
+        }
+    }
+    if (settings[FOCUS_PROLIFIC] ?? false) {
+        try {
+            await focusProlific();
+        } catch (error) {
+            console.error("Prolific Studies Notifier: could not switch to the Prolific tab", error);
+        }
+    }
 }
 
 chrome.runtime.onStartup.addListener(async function(): Promise<void> {
@@ -448,7 +439,7 @@ function showFastModePausedNotification(data: { reason?: string; minutes?: numbe
 function sendNotification(study: Study | null=null): void {
     let title: string = TITLE;
     let message: string = MESSAGE;
-    let id: string = "";
+    let id: string = `${UNNAMED_STUDY_NOTIFICATION_PREFIX}${Date.now()}`;
     if (study) {
         if (study.id) {
             id = study.id;
@@ -505,8 +496,11 @@ async function setupOffscreenDocument(path: string): Promise<void> {
             reasons: [Reason.AUDIO_PLAYBACK],
             justification: 'Audio playback'
         });
-        await creating;
-        creating = null;
+        try {
+            await creating;
+        } finally {
+            creating = null;
+        }
     }
 }
 

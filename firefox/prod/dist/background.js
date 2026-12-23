@@ -30,26 +30,26 @@ const SORT_STUDIES = 'sortStudies';
 const FAST_MODE_ENABLED_KEY = "fastMode";
 const FAST_MODE_INTERVAL_KEY = "fastModeInterval";
 const FAST_MODE_PAUSED_NOTIFICATION_ID = "fast-mode-paused";
+// Set on notifications that don't know their study. Given an empty id, the browser
+// makes one up, and a click would open it as if it were a study.
+const UNNAMED_STUDY_NOTIFICATION_PREFIX = "unnamed-study-";
 const PROLIFIC_STUDIES_URL = "https://app.prolific.com/studies";
 // Pages that only list studies, so reloading them cannot lose anything.
 const PROLIFIC_STUDIES_LIST_PATHS = ["/", "/studies", "/studies/"];
 void initialize();
 browser.runtime.onMessage.addListener(handleMessages);
+function getNotificationUrl(notificationId) {
+    const isStudyId = notificationId !== FAST_MODE_PAUSED_NOTIFICATION_ID
+        && !notificationId.startsWith(UNNAMED_STUDY_NOTIFICATION_PREFIX);
+    return isStudyId ? `${PROLIFIC_STUDIES_URL}/${notificationId}` : PROLIFIC_STUDIES_URL;
+}
 browser.notifications.onClicked.addListener((notificationId) => {
-    const url = notificationId === FAST_MODE_PAUSED_NOTIFICATION_ID
-        ? PROLIFIC_STUDIES_URL
-        : notificationId
-            ? `https://app.prolific.com/studies/${notificationId}`
-            : "https://app.prolific.com/";
-    void browser.tabs.create({ url, active: true });
+    void browser.tabs.create({ url: getNotificationUrl(notificationId), active: true });
     void browser.notifications.clear(notificationId);
 });
 (_a = browser.notifications.onButtonClicked) === null || _a === void 0 ? void 0 : _a.addListener((notificationId, buttonIndex) => {
     if (buttonIndex === 0) {
-        const url = notificationId
-            ? `https://app.prolific.com/studies/${notificationId}`
-            : "https://app.prolific.com/";
-        void browser.tabs.create({ url, active: true });
+        void browser.tabs.create({ url: getNotificationUrl(notificationId), active: true });
     }
     void browser.notifications.clear(notificationId);
 });
@@ -104,7 +104,9 @@ function openWelcomeTab() {
 }
 browser.runtime.onInstalled.addListener((_a) => __awaiter(void 0, [_a], void 0, function* ({ reason }) {
     if (reason === "install") {
-        yield setInitialValues();
+        // Settings sync, so a second computer can find the user's own already there.
+        yield fillMissingSettings();
+        yield fillMissingIn(browser.storage.local, { [CURRENT_STUDIES]: [] });
         try {
             yield browser.storage.local.set({ [INSTALLED_ON_KEY]: todayUtc(new Date()) });
         }
@@ -193,7 +195,7 @@ function setupTitleAlert() {
 }
 function onProlificTabUpdated(_tabId, _changeInfo, tab) {
     return __awaiter(this, void 0, void 0, function* () {
-        var _a, _b, _c, _d, _e, _f;
+        var _a, _b;
         // Prolific rewrites "(N) Prolific" in place, and that update carries only the new
         // title, never changeInfo.status. So check the loaded tab, not this update's status.
         if (!((_a = tab.url) === null || _a === void 0 ? void 0 : _a.includes('https://app.prolific.com/')) || !tab.title || tab.status !== 'complete')
@@ -220,14 +222,9 @@ function onProlificTabUpdated(_tabId, _changeInfo, tab) {
         ]);
         if ((_b = settings[SHOW_NOTIFICATION]) !== null && _b !== void 0 ? _b : true)
             sendNotification();
-        if ((_c = settings[AUDIO_ACTIVE]) !== null && _c !== void 0 ? _c : true) {
-            const audio = (_d = settings[AUDIO]) !== null && _d !== void 0 ? _d : 'alert1.mp3';
-            const volume = ((_e = settings[VOLUME]) !== null && _e !== void 0 ? _e : 100) / 100;
-            yield playAudio(audio, volume);
-        }
-        if ((_f = settings[FOCUS_PROLIFIC]) !== null && _f !== void 0 ? _f : false)
-            yield focusProlific();
+        const alert = playAlertAndFocus(settings);
         yield updateCounterAndBadge(currentNumber - previousNumber);
+        yield alert;
     });
 }
 function getNumberFromTitle(title) {
@@ -335,7 +332,7 @@ function handleMessages(message, sender) {
 }
 function handleNewStudies(studies) {
     return __awaiter(this, void 0, void 0, function* () {
-        var _a, _b, _c, _d, _e;
+        var _a;
         if (!studies || studies.length === 0)
             return;
         const settings = yield browser.storage.sync.get([
@@ -348,28 +345,39 @@ function handleNewStudies(studies) {
         ]);
         if (settings[USE_OLD] === true)
             return;
-        if ((_a = settings[AUDIO_ACTIVE]) !== null && _a !== void 0 ? _a : true) {
-            const audio = (_b = settings[AUDIO]) !== null && _b !== void 0 ? _b : 'alert1.mp3';
-            const volume = ((_c = settings[VOLUME]) !== null && _c !== void 0 ? _c : 100) / 100;
-            try {
-                yield playAudio(audio, volume);
-            }
-            catch (error) {
-                // A failed sound must not also cost the user the notification.
-                console.error("Prolific Studies Notifier: could not play the alert sound", error);
-            }
-        }
-        if ((_d = settings[FOCUS_PROLIFIC]) !== null && _d !== void 0 ? _d : false) {
-            yield focusProlific();
-        }
-        if ((_e = settings[SHOW_NOTIFICATION]) !== null && _e !== void 0 ? _e : true) {
+        // The notification goes first: it must not wait for the sound or be lost with it.
+        if ((_a = settings[SHOW_NOTIFICATION]) !== null && _a !== void 0 ? _a : true) {
             studies
                 .sort((a, b) => getFloatValueFromMoneyString(b.reward || "0") - getFloatValueFromMoneyString(a.reward || "0"))
                 .forEach((study, index) => {
                 setTimeout(() => sendNotification(study), index * 1000);
             });
         }
+        const alert = playAlertAndFocus(settings);
         yield updateCounterAndBadge(studies.length);
+        yield alert;
+    });
+}
+// Neither step may stop the other, and this never rejects.
+function playAlertAndFocus(settings) {
+    return __awaiter(this, void 0, void 0, function* () {
+        var _a, _b, _c, _d;
+        if ((_a = settings[AUDIO_ACTIVE]) !== null && _a !== void 0 ? _a : true) {
+            try {
+                yield playAudio((_b = settings[AUDIO]) !== null && _b !== void 0 ? _b : 'alert1.mp3', ((_c = settings[VOLUME]) !== null && _c !== void 0 ? _c : 100) / 100);
+            }
+            catch (error) {
+                console.error("Prolific Studies Notifier: could not play the alert sound", error);
+            }
+        }
+        if ((_d = settings[FOCUS_PROLIFIC]) !== null && _d !== void 0 ? _d : false) {
+            try {
+                yield focusProlific();
+            }
+            catch (error) {
+                console.error("Prolific Studies Notifier: could not switch to the Prolific tab", error);
+            }
+        }
     });
 }
 function updateBadge(counter) {
@@ -461,9 +469,9 @@ function initialize() {
 function sendNotification(study = null) {
     let title = TITLE;
     let message = MESSAGE;
-    let id = "";
+    let id = `${UNNAMED_STUDY_NOTIFICATION_PREFIX}${Date.now()}`;
     if (study) {
-        id = study.id || "";
+        id = study.id || id;
         title = study.title && study.researcher ? `${study.title}\nBy ${study.researcher}` : TITLE;
         message = [
             study.reward && `Reward: ${study.reward}`,
