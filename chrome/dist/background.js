@@ -34,6 +34,8 @@ const FAST_MODE_PAUSED_NOTIFICATION_ID = "fast-mode-paused";
 // Set on notifications that don't know their study. Given an empty id, the browser
 // makes one up, and a click would open it as if it were a study.
 const UNNAMED_STUDY_NOTIFICATION_PREFIX = "unnamed-study-";
+// The last one sums up the rest: a full Studies page used to bring one per study.
+const MAX_NOTIFICATIONS_AT_ONCE = 4;
 const PROLIFIC_STUDIES_URL = "https://app.prolific.com/studies";
 // Pages that only list studies, so reloading them cannot lose anything.
 const PROLIFIC_STUDIES_LIST_PATHS = ["/", "/studies", "/studies/"];
@@ -302,11 +304,15 @@ function handleNewStudies(studies) {
             return;
         // The notification goes first: it must not wait for the sound or be lost with it.
         if ((_a = settings[SHOW_NOTIFICATION]) !== null && _a !== void 0 ? _a : true) {
-            studies
-                .sort((a, b) => getFloatValueFromMoneyString(b.reward || "0") - getFloatValueFromMoneyString(a.reward || "0"))
-                .forEach((study, index) => {
+            const byReward = [...studies]
+                .sort((a, b) => getFloatValueFromMoneyString(b.reward || "0") - getFloatValueFromMoneyString(a.reward || "0"));
+            const named = byReward.length > MAX_NOTIFICATIONS_AT_ONCE ? byReward.slice(0, MAX_NOTIFICATIONS_AT_ONCE - 1) : byReward;
+            named.forEach((study, index) => {
                 setTimeout(() => sendNotification(study), index === 0 ? 0 : 1000);
             });
+            const unnamedCount = byReward.length - named.length;
+            if (unnamedCount > 0)
+                setTimeout(() => sendMoreStudiesNotification(unnamedCount), named.length * 1000);
         }
         const alert = playAlertAndFocus(settings);
         yield updateCounterAndBadge(studies.length);
@@ -451,6 +457,15 @@ function showFastModePausedNotification(data) {
         iconUrl: chrome.runtime.getURL(ICON_URL),
         title: `Fast mode paused for ${minutes} minutes`,
         message: `${reason} New studies still appear every 2 minutes.`,
+    });
+}
+function sendMoreStudiesNotification(count) {
+    void chrome.notifications.create(`${UNNAMED_STUDY_NOTIFICATION_PREFIX}more-${Date.now()}`, {
+        type: 'basic',
+        iconUrl: chrome.runtime.getURL(ICON_URL),
+        title: `${count} more new studies`,
+        message: "Open the Studies page to see them all.",
+        buttons: [{ title: 'Open Studies' }, { title: 'Dismiss' }],
     });
 }
 function sendNotification(study = null) {

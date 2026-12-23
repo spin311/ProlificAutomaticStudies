@@ -35,6 +35,8 @@ const FAST_MODE_PAUSED_NOTIFICATION_ID = "fast-mode-paused";
 // Set on notifications that don't know their study. Given an empty id, the browser
 // makes one up, and a click would open it as if it were a study.
 const UNNAMED_STUDY_NOTIFICATION_PREFIX = "unnamed-study-";
+// The last one sums up the rest: a full Studies page used to bring one per study.
+const MAX_NOTIFICATIONS_AT_ONCE = 4;
 const PROLIFIC_STUDIES_URL = "https://app.prolific.com/studies";
 // Pages that only list studies, so reloading them cannot lose anything.
 const PROLIFIC_STUDIES_LIST_PATHS = ["/", "/studies", "/studies/"];
@@ -334,11 +336,14 @@ async function handleNewStudies(studies: Study[]) {
 
     // The notification goes first: it must not wait for the sound or be lost with it.
     if (settings[SHOW_NOTIFICATION] ?? true) {
-        studies
-            .sort((a, b) => getFloatValueFromMoneyString(b.reward || "0") - getFloatValueFromMoneyString(a.reward || "0"))
-            .forEach((study, index) => {
-                setTimeout(() => sendNotification(study), index * 1000);
-            });
+        const byReward = [...studies]
+            .sort((a, b) => getFloatValueFromMoneyString(b.reward || "0") - getFloatValueFromMoneyString(a.reward || "0"));
+        const named = byReward.length > MAX_NOTIFICATIONS_AT_ONCE ? byReward.slice(0, MAX_NOTIFICATIONS_AT_ONCE - 1) : byReward;
+        named.forEach((study, index) => {
+            setTimeout(() => sendNotification(study), index * 1000);
+        });
+        const unnamedCount = byReward.length - named.length;
+        if (unnamedCount > 0) setTimeout(() => sendMoreStudiesNotification(unnamedCount), named.length * 1000);
     }
     const alert = playAlertAndFocus(settings);
     await updateCounterAndBadge(studies.length);
@@ -442,6 +447,15 @@ async function initialize() {
     if (await getValueFromStorageBg(USE_OLD, false)) {
         setupTitleAlert();
     }
+}
+
+function sendMoreStudiesNotification(count: number): void {
+    void browser.notifications.create(`${UNNAMED_STUDY_NOTIFICATION_PREFIX}more-${Date.now()}`, {
+        type: 'basic',
+        iconUrl: browser.runtime.getURL(ICON_URL),
+        title: `${count} more new studies`,
+        message: "Open the Studies page to see them all.",
+    });
 }
 
 function sendNotification(study: Study | null = null): void {

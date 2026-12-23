@@ -303,6 +303,43 @@ for (const build of BUILDS) {
         assert.equal(storage.sync.data.counter, 1);
     });
 
+    const manyStudies = (count) => Array.from({ length: count }, (_, i) => (
+        { ...study, id: String(i).padStart(24, "0"), title: `Study ${i}`, reward: `£${i}.00` }
+    ));
+
+    test("shows the three best-paid studies and one summary when many arrive at once", async (t) => {
+        // Arrange
+        startClock(t);
+        const { chrome, calls } = loadBackground();
+
+        // Act
+        const handled = chrome.runtime.onMessage.fire({ target: "background", type: "new-studies", data: manyStudies(30) }, {});
+        await advance(t, 60000);
+        await handled;
+
+        // Assert
+        assert.deepEqual(calls.notifications.slice(0, 3).map((n) => n.title.split("\n")[0]), ["Study 29", "Study 28", "Study 27"]);
+        assert.equal(calls.notifications.length, 4);
+        assert.equal(calls.notifications[3].title, "27 more new studies");
+
+        await chrome.notifications.onClicked.fire(calls.notifications[3].id);
+        assert.equal(calls.createdTabs.at(-1).url, "https://app.prolific.com/studies");
+    });
+
+    test("names every study when only four arrive at once", async (t) => {
+        // Arrange
+        startClock(t);
+        const { chrome, calls } = loadBackground();
+
+        // Act
+        const handled = chrome.runtime.onMessage.fire({ target: "background", type: "new-studies", data: manyStudies(4) }, {});
+        await advance(t, 60000);
+        await handled;
+
+        // Assert
+        assert.deepEqual(calls.notifications.map((n) => n.title.split("\n")[0]), ["Study 3", "Study 2", "Study 1", "Study 0"]);
+    });
+
     test("still plays the sound when the count cannot be saved", async () => {
         // Arrange
         const { chrome, calls, storage } = loadBackground();
