@@ -31,34 +31,31 @@ const CURRENT_STUDIES = 'currentStudies';
 const FAST_MODE_ENABLED_KEY = "fastMode";
 const FAST_MODE_INTERVAL_KEY = "fastModeInterval";
 const FAST_MODE_PAUSED_NOTIFICATION_ID = "fast-mode-paused";
+// Set on notifications that don't know their study. Given an empty id, the browser
+// makes one up, and a click would open it as if it were a study.
+const UNNAMED_STUDY_NOTIFICATION_PREFIX = "unnamed-study-";
+// The last one sums up the rest: a full Studies page used to bring one per study.
+const MAX_NOTIFICATIONS_AT_ONCE = 4;
 const PROLIFIC_STUDIES_URL = "https://app.prolific.com/studies";
 // Pages that only list studies, so reloading them cannot lose anything.
 const PROLIFIC_STUDIES_LIST_PATHS = ["/", "/studies", "/studies/"];
 let creating = null; // A global promise to avoid concurrency issues
 initialize();
 chrome.runtime.onMessage.addListener(handleMessages);
-chrome.notifications.onClicked.addListener(function (notificationId) {
-    if (notificationId === FAST_MODE_PAUSED_NOTIFICATION_ID) {
-        chrome.tabs.create({ url: PROLIFIC_STUDIES_URL, active: true });
-    }
-    else if (!!notificationId) {
-        chrome.tabs.create({ url: `https://app.prolific.com/studies/${notificationId}`, active: true });
-    }
-    else {
-        chrome.tabs.create({ url: "https://app.prolific.com/", active: true });
-    }
-    chrome.notifications.clear(notificationId);
+function getNotificationUrl(notificationId) {
+    const isStudyId = notificationId !== FAST_MODE_PAUSED_NOTIFICATION_ID
+        && !notificationId.startsWith(UNNAMED_STUDY_NOTIFICATION_PREFIX);
+    return isStudyId ? `${PROLIFIC_STUDIES_URL}/${notificationId}` : PROLIFIC_STUDIES_URL;
+}
+chrome.notifications.onClicked.addListener((notificationId) => {
+    void chrome.tabs.create({ url: getNotificationUrl(notificationId), active: true });
+    void chrome.notifications.clear(notificationId);
 });
-chrome.notifications.onButtonClicked.addListener(function (notificationId, buttonIndex) {
+chrome.notifications.onButtonClicked.addListener((notificationId, buttonIndex) => {
     if (buttonIndex === 0) {
-        if (!!notificationId) {
-            chrome.tabs.create({ url: `https://app.prolific.com/studies/${notificationId}`, active: true });
-        }
-        else {
-            chrome.tabs.create({ url: "https://app.prolific.com/", active: true });
-        }
+        void chrome.tabs.create({ url: getNotificationUrl(notificationId), active: true });
     }
-    chrome.notifications.clear(notificationId);
+    void chrome.notifications.clear(notificationId);
 });
 const WELCOME_URL = "https://svitspindler.com/prolific-studies-notifier?welcome=1";
 const UNINSTALL_BASE_URL = "https://svitspindler.com/uninstall";
@@ -111,7 +108,9 @@ function openWelcomeTab() {
 }
 chrome.runtime.onInstalled.addListener((details) => __awaiter(void 0, void 0, void 0, function* () {
     if (details.reason === "install") {
-        yield setInitialValues();
+        // Settings sync, so a second computer can find the user's own already there.
+        yield fillMissingSettings();
+        yield fillMissingIn(chrome.storage.local, { [CURRENT_STUDIES]: [] });
         try {
             yield chrome.storage.local.set({ [INSTALLED_ON_KEY]: todayUtc(new Date()) });
         }
@@ -196,7 +195,7 @@ function setupTitleAlert() {
 }
 function onProlificTabUpdated(_, _changeInfo, tab) {
     return __awaiter(this, void 0, void 0, function* () {
-        var _a, _b, _c, _d, _e, _f;
+        var _a, _b;
         const previousTitle = yield getValueFromStorage(PROLIFIC_TITLE, 'Prolific');
         if (tab.url && tab.url.includes('https://app.prolific.com/') && tab.title && tab.title !== previousTitle && tab.status === 'complete') {
             const newTitle = tab.title.trim();
@@ -212,23 +211,15 @@ function onProlificTabUpdated(_, _changeInfo, tab) {
             }
             const previousNumber = getNumberFromTitle(previousTitle);
             const currentNumber = getNumberFromTitle(tab.title);
-            const shouldFocusProlific = (_b = titleStorageValues[FOCUS_PROLIFIC]) !== null && _b !== void 0 ? _b : false;
             yield chrome.storage.sync.set({ [PROLIFIC_TITLE]: newTitle });
             if (currentNumber > previousNumber) {
-                const shouldSendNotification = (_c = titleStorageValues[SHOW_NOTIFICATION]) !== null && _c !== void 0 ? _c : true;
+                const shouldSendNotification = (_b = titleStorageValues[SHOW_NOTIFICATION]) !== null && _b !== void 0 ? _b : true;
                 if (shouldSendNotification) {
                     sendNotification();
                 }
-                const shouldPlayAudio = (_d = titleStorageValues[AUDIO_ACTIVE]) !== null && _d !== void 0 ? _d : true;
-                if (shouldPlayAudio) {
-                    const audio = (_e = titleStorageValues[AUDIO]) !== null && _e !== void 0 ? _e : 'alert1.mp3';
-                    const volume = ((_f = titleStorageValues[VOLUME]) !== null && _f !== void 0 ? _f : 100) / 100;
-                    yield playAudio(audio, volume);
-                }
-                if (shouldFocusProlific) {
-                    yield focusProlific();
-                }
+                const alert = playAlertAndFocus(titleStorageValues);
                 yield updateCounterAndBadge(currentNumber - previousNumber);
+                yield alert;
             }
         }
     });
@@ -298,10 +289,10 @@ function handleMessages(message, sender) {
 }
 function handleNewStudies(studies) {
     return __awaiter(this, void 0, void 0, function* () {
-        var _a, _b, _c, _d, _e;
+        var _a;
         if (!studies || studies.length === 0)
             return;
-        const studiesStorageValues = yield chrome.storage.sync.get([
+        const settings = yield chrome.storage.sync.get([
             SHOW_NOTIFICATION,
             AUDIO_ACTIVE,
             FOCUS_PROLIFIC,
@@ -309,35 +300,45 @@ function handleNewStudies(studies) {
             VOLUME,
             USE_OLD,
         ]);
-        if (studiesStorageValues[USE_OLD] === true)
+        if (settings[USE_OLD] === true)
             return;
-        const shouldShowNotification = (_a = studiesStorageValues[SHOW_NOTIFICATION]) !== null && _a !== void 0 ? _a : true;
-        const shouldPlayAudio = (_b = studiesStorageValues[AUDIO_ACTIVE]) !== null && _b !== void 0 ? _b : true;
-        const shouldFocusProlific = (_c = studiesStorageValues[FOCUS_PROLIFIC]) !== null && _c !== void 0 ? _c : false;
-        if (shouldPlayAudio) {
-            const audio = (_d = studiesStorageValues[AUDIO]) !== null && _d !== void 0 ? _d : 'alert1.mp3';
-            const volume = ((_e = studiesStorageValues[VOLUME]) !== null && _e !== void 0 ? _e : 100) / 100;
+        // The notification goes first: it must not wait for the sound or be lost with it.
+        if ((_a = settings[SHOW_NOTIFICATION]) !== null && _a !== void 0 ? _a : true) {
+            const byReward = [...studies]
+                .sort((a, b) => getFloatValueFromMoneyString(b.reward || "0") - getFloatValueFromMoneyString(a.reward || "0"));
+            const named = byReward.length > MAX_NOTIFICATIONS_AT_ONCE ? byReward.slice(0, MAX_NOTIFICATIONS_AT_ONCE - 1) : byReward;
+            named.forEach((study, index) => {
+                setTimeout(() => sendNotification(study), index === 0 ? 0 : 1000);
+            });
+            const unnamedCount = byReward.length - named.length;
+            if (unnamedCount > 0)
+                setTimeout(() => sendMoreStudiesNotification(unnamedCount), named.length * 1000);
+        }
+        const alert = playAlertAndFocus(settings);
+        yield updateCounterAndBadge(studies.length);
+        yield alert;
+    });
+}
+// Neither step may stop the other, and this never rejects.
+function playAlertAndFocus(settings) {
+    return __awaiter(this, void 0, void 0, function* () {
+        var _a, _b, _c, _d;
+        if ((_a = settings[AUDIO_ACTIVE]) !== null && _a !== void 0 ? _a : true) {
             try {
-                yield playAudio(audio, volume);
+                yield playAudio((_b = settings[AUDIO]) !== null && _b !== void 0 ? _b : 'alert1.mp3', ((_c = settings[VOLUME]) !== null && _c !== void 0 ? _c : 100) / 100);
             }
             catch (error) {
-                // A failed sound must not also cost the user the notification.
                 console.error("Prolific Studies Notifier: could not play the alert sound", error);
             }
         }
-        if (shouldFocusProlific) {
-            yield focusProlific();
+        if ((_d = settings[FOCUS_PROLIFIC]) !== null && _d !== void 0 ? _d : false) {
+            try {
+                yield focusProlific();
+            }
+            catch (error) {
+                console.error("Prolific Studies Notifier: could not switch to the Prolific tab", error);
+            }
         }
-        if (shouldShowNotification) {
-            studies
-                .sort((a, b) => getFloatValueFromMoneyString(b.reward || "0") - getFloatValueFromMoneyString(a.reward || "0"))
-                .forEach((study, index) => {
-                setTimeout(() => {
-                    sendNotification(study);
-                }, index === 0 ? 0 : 1000);
-            });
-        }
-        yield updateCounterAndBadge(studies.length);
     });
 }
 chrome.runtime.onStartup.addListener(function () {
@@ -458,10 +459,19 @@ function showFastModePausedNotification(data) {
         message: `${reason} New studies still appear every 2 minutes.`,
     });
 }
+function sendMoreStudiesNotification(count) {
+    void chrome.notifications.create(`${UNNAMED_STUDY_NOTIFICATION_PREFIX}more-${Date.now()}`, {
+        type: 'basic',
+        iconUrl: chrome.runtime.getURL(ICON_URL),
+        title: `${count} more new studies`,
+        message: "Open the Studies page to see them all.",
+        buttons: [{ title: 'Open Studies' }, { title: 'Dismiss' }],
+    });
+}
 function sendNotification(study = null) {
     let title = TITLE;
     let message = MESSAGE;
-    let id = "";
+    let id = `${UNNAMED_STUDY_NOTIFICATION_PREFIX}${Date.now()}`;
     if (study) {
         if (study.id) {
             id = study.id;
@@ -521,8 +531,12 @@ function setupOffscreenDocument(path) {
                 reasons: [Reason.AUDIO_PLAYBACK],
                 justification: 'Audio playback'
             });
-            yield creating;
-            creating = null;
+            try {
+                yield creating;
+            }
+            finally {
+                creating = null;
+            }
         }
     });
 }

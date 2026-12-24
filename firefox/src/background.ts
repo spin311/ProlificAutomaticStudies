@@ -32,6 +32,11 @@ const SORT_STUDIES = 'sortStudies';
 const FAST_MODE_ENABLED_KEY = "fastMode";
 const FAST_MODE_INTERVAL_KEY = "fastModeInterval";
 const FAST_MODE_PAUSED_NOTIFICATION_ID = "fast-mode-paused";
+// Set on notifications that don't know their study. Given an empty id, the browser
+// makes one up, and a click would open it as if it were a study.
+const UNNAMED_STUDY_NOTIFICATION_PREFIX = "unnamed-study-";
+// The last one sums up the rest: a full Studies page used to bring one per study.
+const MAX_NOTIFICATIONS_AT_ONCE = 4;
 const PROLIFIC_STUDIES_URL = "https://app.prolific.com/studies";
 // Pages that only list studies, so reloading them cannot lose anything.
 const PROLIFIC_STUDIES_LIST_PATHS = ["/", "/studies", "/studies/"];
@@ -39,22 +44,20 @@ const PROLIFIC_STUDIES_LIST_PATHS = ["/", "/studies", "/studies/"];
 void initialize();
 browser.runtime.onMessage.addListener(handleMessages);
 
+function getNotificationUrl(notificationId: string): string {
+    const isStudyId = notificationId !== FAST_MODE_PAUSED_NOTIFICATION_ID
+        && !notificationId.startsWith(UNNAMED_STUDY_NOTIFICATION_PREFIX);
+    return isStudyId ? `${PROLIFIC_STUDIES_URL}/${notificationId}` : PROLIFIC_STUDIES_URL;
+}
+
 browser.notifications.onClicked.addListener((notificationId: string): void => {
-    const url = notificationId === FAST_MODE_PAUSED_NOTIFICATION_ID
-        ? PROLIFIC_STUDIES_URL
-        : notificationId
-            ? `https://app.prolific.com/studies/${notificationId}`
-            : "https://app.prolific.com/";
-    void browser.tabs.create({ url, active: true });
+    void browser.tabs.create({ url: getNotificationUrl(notificationId), active: true });
     void browser.notifications.clear(notificationId);
 });
 
 browser.notifications.onButtonClicked?.addListener((notificationId: string, buttonIndex: number): void => {
     if (buttonIndex === 0) {
-        const url = notificationId
-            ? `https://app.prolific.com/studies/${notificationId}`
-            : "https://app.prolific.com/";
-        void browser.tabs.create({ url, active: true });
+        void browser.tabs.create({ url: getNotificationUrl(notificationId), active: true });
     }
     void browser.notifications.clear(notificationId);
 });
@@ -109,7 +112,9 @@ async function openWelcomeTab(): Promise<void> {
 
 browser.runtime.onInstalled.addListener(async ({ reason }) => {
     if (reason === "install") {
-        await setInitialValues();
+        // Settings sync, so a second computer can find the user's own already there.
+        await fillMissingSettings();
+        await fillMissingIn(browser.storage.local, { [CURRENT_STUDIES]: [] });
         try {
             await browser.storage.local.set({[INSTALLED_ON_KEY]: todayUtc(new Date())});
         } catch (error) {
@@ -217,14 +222,9 @@ async function onProlificTabUpdated(_tabId: number, _changeInfo: browser.tabs._O
     ]);
 
     if (settings[SHOW_NOTIFICATION] ?? true) sendNotification();
-    if (settings[AUDIO_ACTIVE] ?? true) {
-        const audio = settings[AUDIO] ?? 'alert1.mp3';
-        const volume = (settings[VOLUME] ?? 100) / 100;
-        await playAudio(audio, volume);
-    }
-    if (settings[FOCUS_PROLIFIC] ?? false) await focusProlific();
-
+    const alert = playAlertAndFocus(settings);
     await updateCounterAndBadge(currentNumber - previousNumber);
+    await alert;
 }
 
 function getNumberFromTitle(title: string): number {
@@ -334,30 +334,38 @@ async function handleNewStudies(studies: Study[]) {
 
     if (settings[USE_OLD] === true) return;
 
+    // The notification goes first: it must not wait for the sound or be lost with it.
+    if (settings[SHOW_NOTIFICATION] ?? true) {
+        const byReward = [...studies]
+            .sort((a, b) => getFloatValueFromMoneyString(b.reward || "0") - getFloatValueFromMoneyString(a.reward || "0"));
+        const named = byReward.length > MAX_NOTIFICATIONS_AT_ONCE ? byReward.slice(0, MAX_NOTIFICATIONS_AT_ONCE - 1) : byReward;
+        named.forEach((study, index) => {
+            setTimeout(() => sendNotification(study), index * 1000);
+        });
+        const unnamedCount = byReward.length - named.length;
+        if (unnamedCount > 0) setTimeout(() => sendMoreStudiesNotification(unnamedCount), named.length * 1000);
+    }
+    const alert = playAlertAndFocus(settings);
+    await updateCounterAndBadge(studies.length);
+    await alert;
+}
+
+// Neither step may stop the other, and this never rejects.
+async function playAlertAndFocus(settings: Record<string, any>): Promise<void> {
     if (settings[AUDIO_ACTIVE] ?? true) {
-        const audio = settings[AUDIO] ?? 'alert1.mp3';
-        const volume = (settings[VOLUME] ?? 100) / 100;
         try {
-            await playAudio(audio, volume);
+            await playAudio(settings[AUDIO] ?? 'alert1.mp3', (settings[VOLUME] ?? 100) / 100);
         } catch (error) {
-            // A failed sound must not also cost the user the notification.
             console.error("Prolific Studies Notifier: could not play the alert sound", error);
         }
     }
-
     if (settings[FOCUS_PROLIFIC] ?? false) {
-        await focusProlific();
+        try {
+            await focusProlific();
+        } catch (error) {
+            console.error("Prolific Studies Notifier: could not switch to the Prolific tab", error);
+        }
     }
-
-    if (settings[SHOW_NOTIFICATION] ?? true) {
-        studies
-            .sort((a, b) => getFloatValueFromMoneyString(b.reward || "0") - getFloatValueFromMoneyString(a.reward || "0"))
-            .forEach((study, index) => {
-                setTimeout(() => sendNotification(study), index * 1000);
-            });
-    }
-
-    await updateCounterAndBadge(studies.length);
 }
 
 async function updateBadge(counter: number): Promise<void> {
@@ -441,13 +449,22 @@ async function initialize() {
     }
 }
 
+function sendMoreStudiesNotification(count: number): void {
+    void browser.notifications.create(`${UNNAMED_STUDY_NOTIFICATION_PREFIX}more-${Date.now()}`, {
+        type: 'basic',
+        iconUrl: browser.runtime.getURL(ICON_URL),
+        title: `${count} more new studies`,
+        message: "Open the Studies page to see them all.",
+    });
+}
+
 function sendNotification(study: Study | null = null): void {
     let title = TITLE;
     let message = MESSAGE;
-    let id = "";
+    let id = `${UNNAMED_STUDY_NOTIFICATION_PREFIX}${Date.now()}`;
 
     if (study) {
-        id = study.id || "";
+        id = study.id || id;
         title = study.title && study.researcher ? `${study.title}\nBy ${study.researcher}` : TITLE;
         message = [
             study.reward && `Reward: ${study.reward}`,

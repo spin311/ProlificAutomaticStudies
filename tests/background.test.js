@@ -243,6 +243,155 @@ for (const build of BUILDS) {
         assert.deepEqual(calls.createdTabs, [{ url: "https://app.prolific.com/studies", active: true }]);
     });
 
+    test("opens the Studies page, not a made-up study address, from a notification without a study", async () => {
+        // Arrange: tab title detection knows only that the count went up
+        const { chrome, calls } = loadBackground({ sync: { useOld: true, prolificTitle: "Prolific", audioActive: false } });
+        await settle();
+        await chrome.tabs.onUpdated.fire(1, { title: "(1) Prolific" },
+            { id: 1, url: "https://app.prolific.com/studies", title: "(1) Prolific", status: "complete" });
+        const [{ id }] = calls.notifications;
+
+        // Act: the browser makes up an id when it is given none, so ours must be set
+        assert.notEqual(id, "");
+        await chrome.notifications.onClicked.fire(id);
+        await chrome.notifications.onButtonClicked.fire(id, 0);
+
+        // Assert
+        const studiesPage = { url: "https://app.prolific.com/studies", active: true };
+        assert.deepEqual(calls.createdTabs, [studiesPage, studiesPage]);
+    });
+
+    test("opens the study from a notification that names one", async () => {
+        // Arrange
+        const { chrome, calls } = loadBackground();
+
+        // Act
+        await chrome.notifications.onClicked.fire(study.id);
+
+        // Assert
+        assert.deepEqual(calls.createdTabs, [{ url: `https://app.prolific.com/studies/${study.id}`, active: true }]);
+    });
+
+    test("shows the notification without waiting for a sound that never starts", async () => {
+        // Arrange
+        const { chrome, calls } = loadBackground();
+        chrome.offscreen.createDocument = () => new Promise(() => {});
+        chrome.runtime.getURL = (file) => file;
+
+        // Act
+        void chrome.runtime.onMessage.fire({ target: "background", type: "new-studies", data: [study] }, {});
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        // Assert
+        assert.equal(calls.notifications.length, 1);
+    });
+
+    test("still counts the study when switching to the Prolific tab fails", async () => {
+        // Arrange
+        const { chrome, calls, storage } = loadBackground({ sync: { focusProlific: true } });
+        chrome.tabs.query = async () => {
+            throw new Error("tabs cannot be changed right now");
+        };
+
+        // Act
+        await chrome.runtime.onMessage.fire({ target: "background", type: "new-studies", data: [study] }, {});
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        // Assert
+        assert.equal(calls.notifications.length, 1);
+        assert.equal(storage.sync.data.counter, 1);
+    });
+
+    const manyStudies = (count) => Array.from({ length: count }, (_, i) => (
+        { ...study, id: String(i).padStart(24, "0"), title: `Study ${i}`, reward: `£${i}.00` }
+    ));
+
+    test("shows the three best-paid studies and one summary when many arrive at once", async (t) => {
+        // Arrange
+        startClock(t);
+        const { chrome, calls } = loadBackground();
+
+        // Act
+        const handled = chrome.runtime.onMessage.fire({ target: "background", type: "new-studies", data: manyStudies(30) }, {});
+        await advance(t, 60000);
+        await handled;
+
+        // Assert
+        assert.deepEqual(calls.notifications.slice(0, 3).map((n) => n.title.split("\n")[0]), ["Study 29", "Study 28", "Study 27"]);
+        assert.equal(calls.notifications.length, 4);
+        assert.equal(calls.notifications[3].title, "27 more new studies");
+
+        await chrome.notifications.onClicked.fire(calls.notifications[3].id);
+        assert.equal(calls.createdTabs.at(-1).url, "https://app.prolific.com/studies");
+    });
+
+    test("names every study when only four arrive at once", async (t) => {
+        // Arrange
+        startClock(t);
+        const { chrome, calls } = loadBackground();
+
+        // Act
+        const handled = chrome.runtime.onMessage.fire({ target: "background", type: "new-studies", data: manyStudies(4) }, {});
+        await advance(t, 60000);
+        await handled;
+
+        // Assert
+        assert.deepEqual(calls.notifications.map((n) => n.title.split("\n")[0]), ["Study 3", "Study 2", "Study 1", "Study 0"]);
+    });
+
+    test("still plays the sound when the count cannot be saved", async () => {
+        // Arrange
+        const { chrome, calls, storage } = loadBackground();
+        storage.sync.set = async () => {
+            throw new Error("too many writes");
+        };
+
+        // Act
+        await chrome.runtime.onMessage.fire({ target: "background", type: "new-studies", data: [study] }, {}).catch(() => {});
+        await settle();
+
+        // Assert
+        assert.equal(calls.sounds.length + calls.messages.filter((m) => m.type === "play-sound").length, 1);
+    });
+
+    test("keeps settings already synced from another computer on install", async (t) => {
+        // Arrange
+        startClock(t);
+        const { chrome, storage } = loadBackground({ sync: { volume: 40, nameBlacklist: ["survey"] } });
+
+        // Act
+        const installed = chrome.runtime.onInstalled.fire({ reason: "install" });
+        await advance(t, 2000);
+        await installed;
+
+        // Assert
+        assert.equal(storage.sync.data.volume, 40);
+        assert.deepEqual(storage.sync.data.nameBlacklist, ["survey"]);
+        assert.equal(storage.sync.data.showNotification, true);
+        assert.equal(storage.local.data.fastMode, false);
+    });
+
+    if (build === "chrome") {
+        test("plays the next alert after the sound page failed to open once", async () => {
+            // Arrange
+            const { chrome, calls } = loadBackground();
+            const openSoundPage = chrome.offscreen.createDocument;
+            chrome.offscreen.createDocument = async () => {
+                throw new Error("offscreen document could not be created");
+            };
+            const alert = { target: "background", type: "new-studies", data: [study] };
+            await chrome.runtime.onMessage.fire(alert, {});
+            chrome.offscreen.createDocument = openSoundPage;
+
+            // Act
+            await chrome.runtime.onMessage.fire(alert, {});
+
+            // Assert
+            assert.equal(calls.messages.filter((m) => m.type === "play-sound").length, 1);
+        });
+    }
+
         // Volume the alert was played at: Chrome sends it to its offscreen document, Firefox sets it on new Audio().
         const playedVolume = (calls) =>
             calls.messages.find((m) => m.type === "play-sound" && m.target === "offscreen-doc")?.data.volume ?? calls.sounds[0]?.volume;

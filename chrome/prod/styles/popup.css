@@ -279,6 +279,13 @@ body:not(.is-tab) #studies {
     border-radius: var(--radius);
 }
 
+.notify-only {
+    margin: 0 0 8px;
+    font-size: 0.9rem;
+    color: var(--muted);
+    text-align: center;
+}
+
 .group-title {
     position: relative;
     display: flex;
