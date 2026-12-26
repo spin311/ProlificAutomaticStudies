@@ -124,7 +124,7 @@ npx web-ext lint -s firefox/prod   # Firefox checks
 
 ## License
 
-[MIT License](LICENSE). It applies to every version, including those that shipped without a license file or under the PolyForm Noncommercial License 1.0.0 (4.1.0 to 4.2.2).
+Copyright (c) 2024-2026 Svit Spindler. [GPL-3.0](LICENSE). Versions up to 4.5.2 stay under the MIT License.
 
 ## Contact
 
