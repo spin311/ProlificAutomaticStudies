@@ -6,6 +6,10 @@ A browser extension that alerts you with a sound and a desktop notification when
 
 [Chrome Web Store](https://chromewebstore.google.com/detail/prolific-studies-notifier/mlicfddkgjkeajfgkihplfbgpmbonbao?utm_source=ProlificAutomaticStudies-readme) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/prolific-studies-notifier/?utm_source=ProlificAutomaticStudies-readme)
 
+<!-- sponsor-line:start -->
+<sub>Sponsored by <a href="https://store.steampowered.com/app/3422100/Neon_Hyperdrive/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=sponsor&amp;utm_content=spin311">Neon Hyperdrive</a> (a game on Steam) · <a href="#become-a-sponsor">Become a sponsor</a></sub>
+<!-- sponsor-line:end -->
+
 It needs an open Prolific tab, which can stay in the background.
 
 ## Features
