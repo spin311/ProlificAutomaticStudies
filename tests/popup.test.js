@@ -1365,6 +1365,32 @@ for (const build of BUILDS) {
                 );
             });
 
+            for (const { store, id, url } of [
+                {
+                    store: "Edge Add-ons",
+                    id: "ooigkckclbaemaokafhafhgniacdbkig",
+                    url: "https://microsoftedge.microsoft.com/addons/detail/ooigkckclbaemaokafhafhgniacdbkig",
+                },
+                {
+                    store: "Opera add-ons",
+                    id: "baffenenlhdgjibcfhnhlilhopahdmmo",
+                    url: "https://addons.opera.com/extensions/details/app_id/baffenenlhdgjibcfhnhlilhopahdmmo",
+                },
+            ]) {
+                test(`Rate it opens the ${store} page for a copy installed from there`, { skip: build !== "chrome" }, async () => {
+                    // Arrange
+                    const { popup, elements, calls } = openPopup({ extensionId: id });
+                    await popup.setupPrompts(20);
+
+                    // Act
+                    assert.equal(elements.reviewPrompt.hidden, false);
+                    await elements.reviewRate.listeners.click();
+
+                    // Assert
+                    assert.deepEqual(calls.createdTabs, [{ url, active: true }]);
+                });
+            }
+
             test("has no review page for an unknown Chrome extension id", { skip: build !== "chrome" }, () => {
                 // Arrange
                 const { popup } = openPopup();

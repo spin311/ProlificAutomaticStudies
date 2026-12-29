@@ -15,12 +15,19 @@ const SPONSOR_PROMPT_KEY = "sponsorPrompt";
 const SPONSOR_PROMPT_MIN_STUDIES = 100;
 const SPONSOR_PROMPT_DELAY_MS = 7 * 24 * 60 * 60 * 1000;
 const SPONSOR_MILESTONE_URL = "https://svitspindler.com/donate?src=ProlificAutomaticStudies-milestone";
-// Store review pages. Chrome: only the Web Store build gets the prompt, so unpacked
-// dev builds and other listings (e.g. Edge Add-ons) never point at the wrong store.
+// Each store gives its copy its own id. An unknown id (an unpacked dev build) gets no
+// prompt, so it never points at the wrong store.
 const CHROME_STORE_EXTENSION_ID = "mlicfddkgjkeajfgkihplfbgpmbonbao";
-const CHROME_REVIEW_URL = `https://chromewebstore.google.com/detail/prolific-studies-notifier/${CHROME_STORE_EXTENSION_ID}/reviews`;
+const EDGE_STORE_EXTENSION_ID = "ooigkckclbaemaokafhafhgniacdbkig";
+const OPERA_STORE_EXTENSION_ID = "baffenenlhdgjibcfhnhlilhopahdmmo";
+const REVIEW_URLS = new Map([
+    [CHROME_STORE_EXTENSION_ID, `https://chromewebstore.google.com/detail/prolific-studies-notifier/${CHROME_STORE_EXTENSION_ID}/reviews`],
+    [EDGE_STORE_EXTENSION_ID, `https://microsoftedge.microsoft.com/addons/detail/${EDGE_STORE_EXTENSION_ID}`],
+    [OPERA_STORE_EXTENSION_ID, `https://addons.opera.com/extensions/details/app_id/${OPERA_STORE_EXTENSION_ID}`],
+]);
 function getReviewUrl(extensionId) {
-    return extensionId === CHROME_STORE_EXTENSION_ID ? CHROME_REVIEW_URL : null;
+    var _a;
+    return (_a = REVIEW_URLS.get(extensionId)) !== null && _a !== void 0 ? _a : null;
 }
 // Ask once: any stored answer ('rated' or 'dismissed') hides the card for good.
 function shouldShowReviewPrompt(notifiedCount, answer, reviewUrl) {
